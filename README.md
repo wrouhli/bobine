@@ -371,8 +371,9 @@ Bobine is written and maintained by **[Wahid Rouhli](https://www.wahidrouhli.com
 I help marketing and communication teams use AI to simplify their work and make better decisions. Bobine is an example of what I stand for: simple tools that respect your data and deliver something concrete.
 
 - **My work and methods**: [wahidrouhli.com](https://www.wahidrouhli.com/?utm_source=bobine&utm_medium=readme) (in French)
-- **Weekly, hands-on notes on digital and AI**: [my newsletter](https://www.wahidrouhli.com/ressources?utm_source=bobine&utm_medium=readme) and [LinkedIn](https://www.linkedin.com/in/wahidrouhli)
-- **A project, a training, a question?** [Get in touch](https://www.wahidrouhli.com/contact?utm_source=bobine&utm_medium=readme)
+- **Bobine on my site**: [the tool page](https://www.wahidrouhli.com/outils/bobine?utm_source=bobine&utm_medium=readme) (in French)
+- **What I write about digital and AI**: [my essays](https://www.wahidrouhli.com/ecrits?utm_source=bobine&utm_medium=readme) (in French) and [LinkedIn](https://www.linkedin.com/in/wahidrouhli)
+- **A project, a training, a question?** [Work with me](https://www.wahidrouhli.com/travailler-ensemble?utm_source=bobine&utm_medium=readme)
 - **Does Bobine help you?** A GitHub star and a shared screenshot of your library go a long way.
 
 ## License
