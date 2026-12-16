@@ -591,7 +591,9 @@ def _appeler(cle, adresse, modele, contexte):
         # Une seule tentative ; délai socket et lecture, pas de garantie DNS/en-têtes.
         # Le serveur impose séparément le délai global au processus enfant.
         echeance = time.monotonic() + DELAI_FOURNISSEUR
-        with urllib.request.build_opener(_SansRedirection()).open(
+        with urllib.request.build_opener(_SansRedirection(),
+                                         enrichir.GestionHTTP(),
+                                         enrichir.GestionHTTPS()).open(
                 requete, timeout=DELAI_FOURNISSEUR) as reponse:
             brut = _lire_reponse(reponse, echeance)
     except urllib.error.HTTPError as erreur:
