@@ -29,7 +29,8 @@ from pathlib import Path
 import enrichir
 import generate_page
 
-MAX_FICHES = 5
+FICHES_PAR_DEFAUT = 5
+MAX_FICHES = 10
 MAX_CARACTERES_CONTEXTE = 16000
 MAX_CARACTERES_QUESTION = 2000
 MAX_MESSAGES_HISTORIQUE = 6
@@ -116,15 +117,19 @@ def _normaliser(texte):
                    if not unicodedata.combining(c))
 
 
+VARIANTES = {"organiser": "organisation", "organise": "organisation",
+             "organiserai": "organisation", "organizing": "organisation",
+             "organize": "organisation", "organization": "organisation",
+             "courriel": "mail", "email": "mail",
+             "bicyclette": "velo", "sauvegarder": "sauvegarde"}
+
+
 def _racine_mot(mot):
     # Variantes courantes, sans service externe ni rapprochement approximatif
     # des noms d'outils. « notes » et « mails » doivent retrouver note et mail.
     if len(mot) >= 4 and mot.endswith("s") and not mot.endswith(("ss", "us", "is")):
         mot = mot[:-1]
-    variantes = {"organiser": "organisation", "organise": "organisation",
-                 "organiserai": "organisation", "organizing": "organisation",
-                 "organize": "organisation", "organization": "organisation"}
-    return variantes.get(mot, mot)
+    return VARIANTES.get(mot, mot)
 
 
 def _mots(texte):
@@ -432,7 +437,9 @@ def _chercher(entrees, question, historique, fiche):
         classees.append((-score, entree["id"], entree, passages))
     classees.sort(key=lambda ligne: ligne[:2])
     selection, vus = [], set()
-    for _, _, entree, passages in classees:
+    for score_negatif, _, entree, passages in classees:
+        if fiche is None and -score_negatif < max(2, -classees[0][0] / 8):
+            break
         cle = _cle_video(entree)
         if cle in vus:
             continue
@@ -451,7 +458,7 @@ def _portion(texte, taille, termes):
     """Si le budget coupe un paragraphe, garde son mot le plus pertinent."""
     if len(texte) <= taille:
         return texte
-    positions = [(termes.get(_normaliser(m.group()), 0), -m.start())
+    positions = [(termes.get(_racine_mot(_normaliser(m.group())), 0), -m.start())
                  for m in re.finditer(r"\w+", texte)]
     poids, position = max(positions, default=(0, 0))
     debut = max(0, min(len(texte) - taille, -position - taille // 3)) if poids else 0
@@ -665,6 +672,12 @@ def repondre(vault, question, historique=None, fiche=None):
         return {"reponse": SANS_RESULTAT, "sources": []}
     try:
         cfg = enrichir.charger_config(Path(__file__).resolve().parent, vault)
+        valeur = cfg.get("DEMANDER_FICHES", "")
+        plafond = FICHES_PAR_DEFAUT
+        if re.fullmatch(r"[0-9]+", valeur):
+            chiffres = valeur.lstrip("0")
+            plafond = max(FICHES_PAR_DEFAUT, min(MAX_FICHES, int(chiffres[:2] or "0")))
+        selection = selection[:plafond]
         cle, adresse, modele = enrichir.resoudre_fournisseur(cfg)
         langue = enrichir.langue_resumes(cfg)
     except (OSError, UnicodeError):

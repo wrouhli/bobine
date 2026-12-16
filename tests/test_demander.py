@@ -118,6 +118,25 @@ class Demander(unittest.TestCase):
         demander.repondre(self.vault, "vélo")
         self.assertEqual(selection, [f["id"] for f in self._donnees()["fiches"]])
 
+    def test_paraphrase_et_score_marginal(self):
+        bon = self._fiche(themes="vélo")
+        self._fiche("video002", "Balade", "loisirs", "Une promenade.", "Un vélo passe.")
+        demander.repondre(self.vault, "Comment entretenir ma bicyclette ?")
+        self.assertEqual([f["id"] for f in self._donnees()["fiches"]], [bon])
+        appels = self.ouvrir.call_count
+        self.assertEqual(demander.repondre(self.vault, "Astronomie")["sources"], [])
+        self.assertEqual(self.ouvrir.call_count, appels)
+
+    def test_plafond_relu_et_sixieme_fiche(self):
+        ids = [self._fiche("video%03d" % i) for i in range(11)]
+        for valeur, nombre in (("6", 6), ("2", 5), ("99", 10), ("invalide", 5)):
+            with self.subTest(valeur=valeur):
+                with (self.vault / "config.env").open("a", encoding="utf-8") as config:
+                    config.write("DEMANDER_FICHES=" + valeur + "\n")
+                demander.repondre(self.vault, "vélo")
+                self.assertEqual([f["id"] for f in self._donnees()["fiches"]], ids[:nombre])
+                self.assertLessEqual(sum(len(m["content"]) for m in self.requetes[-1]["messages"]), 16000)
+
     def test_fiche_choisie_est_la_seule_source_meme_sans_mot_commun(self):
         for i in range(6):
             self._fiche("video%03d" % i)

@@ -4,7 +4,7 @@ Première PR de l'étape 3 (fusionnée). La seconde PR rend le profil modifiable
 
 ## Ce qui change
 
-- `demander.py` : lecture bornée et confinée de la bibliothèque, recherche lexicale, cinq vidéos maximum, citations contrôlées. Depuis une fiche, une seule vidéo peut servir de source. Pas d'outils, de terminal ni de navigation web pour le modèle.
+- `demander.py` : lecture bornée et confinée de la bibliothèque, recherche lexicale, cinq vidéos par défaut, citations contrôlées. Depuis une fiche, une seule vidéo peut servir de source. Pas d'outils, de terminal ni de navigation web pour le modèle.
 - `page_server.py` : partagé entre les deux éditions. La commande Mac `--local` refuse toute adresse autre que `127.0.0.1`. Le mode distant conserve Basic ou une protection amont explicitement configurée.
 - `generate_page.py` : découverte du chat via une requête de même origine, seulement en HTTP(S). Aucun appel réseau du chat en `file://`, aucun jeton dans les fichiers HTML. Pas de stockage de conversation dans localStorage, sessionStorage ou sur disque.
 - Installateurs : copie des nouveaux fichiers, régénération gratuite des pages existantes ; LaunchAgent Mac distinct du réveil, raccourci HTTP seulement après vérification de démarrage, secours fichier conservé. Les chemins avec espaces et caractères spéciaux, le VAULT personnalisé et les services d'autres installations sont testés.
@@ -87,6 +87,8 @@ Scénarios manuels : enregistrer, vider, modifier le fichier à la main pendant 
 
 ## Demander au choix (PR empilée sur Profil éditable)
 
+- Dans `config.env`, `DEMANDER_FICHES` accepte un entier décimal de 5 à 10, relu pour chaque question. Un entier non signé hors plage est ramené à la borne proche. Une valeur absente ou invalide donne 5.
+- La recherche rapproche quelques variantes, dont « bicyclette » et « vélo ». Une fiche doit atteindre 2 points et au moins un huitième du meilleur score. Une fiche explicitement ouverte reste la seule source, même sans mot commun. Le budget partagé reste de 16 000 caractères.
 - Réglage `DEMANDER=oui|non` dans `config.env` (absent = oui, pour ne rien changer aux installations existantes). Valeurs lues comme « non », identiques côté scripts et serveur : non, no, n, false, 0, off. Relu à chaque requête : pas de redémarrage nécessaire.
 - Désactivé : `/api/bobine` répond `{disponible: false, profil: false, jeton: ""}`, `/api/demander` et `/api/profil` répondent 503 `demander_desactive` sans appel au moteur ni écriture. La page reste servie (lecture à distance sur Linux).
 - Scripts aux mêmes noms dans les deux éditions : `activer-demander.sh`, `desactiver-demander.sh`, `ouvrir-ma-page.sh`, avec la logique partagée dans `page-locale.sh`. Mac : `Activer Demander.command` et `Désactiver Demander.command` (jamais écrasés s'ils sont personnalisés) et le raccourci `Ma page.app` (osacompile, relocalisable, marqueur `Contents/Resources/bobine-ma-page.txt`, repli `.webloc`).
