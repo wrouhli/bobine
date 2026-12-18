@@ -4,7 +4,7 @@
 (function (racine) {
   'use strict';
 
-  // Réponses du serveur (inbox_server.py) ramenées à un badge court.
+  // Réponses du serveur (page_server.py ou inbox_server.py) ramenées à un badge court.
   const BADGES = {
     202: { texte: 'OK', couleur: '#16a34a' },   // lien(s) ajouté(s) à inbox.txt
     400: { texte: '?', couleur: '#ca8a04' },    // aucun lien reconnu sur la page
@@ -48,6 +48,40 @@
     };
   }
 
+  // Requête de test : GET <serveur>/health avec le jeton en Bearer. Le serveur
+  // (page_server.py ou inbox_server.py) répond 200 si le jeton est bon, 401 sinon.
+  function construireTest(serveur, jeton) {
+    return {
+      url: normaliserServeur(serveur) + '/health',
+      options: {
+        method: 'GET',
+        headers: { 'Authorization': 'Bearer ' + String(jeton == null ? '' : jeton).trim() }
+      }
+    };
+  }
+
+  // Résultat du test ramené à une phrase pour la page d'options.
+  function messageConnexion(statut, serveur) {
+    if (statut === 200) return { ok: true, texte: 'Connecté à ' + normaliserServeur(serveur) };
+    if (statut === 401) return { ok: false, texte: 'Jeton refusé par le serveur' };
+    if (!statut) return { ok: false, texte: 'Serveur injoignable' };
+    return { ok: false, texte: 'Le serveur répond HTTP ' + statut + '.' };
+  }
+
+  // Teste la connexion avec le fetch fourni (celui du navigateur, ou un faux en test).
+  async function tester(fetchFn, serveur, jeton) {
+    const requete = construireTest(serveur, jeton);
+    let statut = 0;
+    try {
+      statut = (await fetchFn(requete.url, requete.options)).status;
+    } catch (erreur) {
+      statut = 0;
+    }
+    const resultat = messageConnexion(statut, serveur);
+    resultat.statut = statut;
+    return resultat;
+  }
+
   function badgePourStatut(statut) {
     return BADGES[statut] || { texte: 'X', couleur: '#dc2626' };
   }
@@ -56,6 +90,9 @@
     normaliserServeur: normaliserServeur,
     decouperAdresse: decouperAdresse,
     construireRequete: construireRequete,
+    construireTest: construireTest,
+    messageConnexion: messageConnexion,
+    tester: tester,
     badgePourStatut: badgePourStatut
   };
 

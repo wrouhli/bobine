@@ -73,8 +73,20 @@ class PageOptions(unittest.TestCase):
         self.assertNotRegex(self.html, r"\son[a-z]+\s*=")
 
     def test_champs_du_formulaire(self):
-        for identifiant in ("serveur", "jeton", "enregistrer", "tester", "etat"):
+        for identifiant in ("ligne", "connecter", "serveur", "jeton", "enregistrer", "tester", "etat"):
             self.assertIn('id="%s"' % identifiant, self.html)
+
+    def test_ligne_de_couplage_et_connecter_en_premier(self):
+        self.assertIn("Ligne de couplage", self.html)
+        self.assertIn(">Connecter<", self.html)
+        self.assertLess(self.html.index('id="ligne"'), self.html.index('id="reglages"'))
+        self.assertLess(self.html.index('id="connecter"'), self.html.index('id="reglages"'))
+
+    def test_reglages_manuels_repliables(self):
+        self.assertRegex(self.html, r'<details id="reglages">\s*<summary>Réglages manuels</summary>')
+        details = self.html[self.html.index('<details id="reglages">'):self.html.index("</details>")]
+        for identifiant in ("serveur", "jeton", "enregistrer", "tester"):
+            self.assertIn('id="%s"' % identifiant, details)
 
 
 class SyntaxeJavaScript(unittest.TestCase):

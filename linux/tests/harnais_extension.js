@@ -72,6 +72,20 @@ egal('badge 401 = ! rouge', E.badgePourStatut(401), { texte: '!', couleur: '#dc2
 egal('badge 500 = X rouge', E.badgePourStatut(500), { texte: 'X', couleur: '#dc2626' });
 egal('badge 0 (reseau) = X rouge', E.badgePourStatut(0), { texte: 'X', couleur: '#dc2626' });
 
+// Test de connexion : GET /health avec Bearer.
+const test = E.construireTest('https://bobine.exemple/', ' jetonsecret ');
+egal('construireTest: URL /health', test.url, 'https://bobine.exemple/health');
+egal('construireTest: methode GET', test.options.method, 'GET');
+egal('construireTest: jeton en Bearer', test.options.headers.Authorization, 'Bearer jetonsecret');
+egal('messageConnexion 200', E.messageConnexion(200, 'bobine.exemple'),
+  { ok: true, texte: 'Connecté à https://bobine.exemple' });
+egal('messageConnexion 401', E.messageConnexion(401, 'https://bobine.exemple'),
+  { ok: false, texte: 'Jeton refusé par le serveur' });
+egal('messageConnexion reseau', E.messageConnexion(0, 'https://bobine.exemple'),
+  { ok: false, texte: 'Serveur injoignable' });
+egal('messageConnexion autre', E.messageConnexion(503, 'https://bobine.exemple'),
+  { ok: false, texte: 'Le serveur répond HTTP 503.' });
+
 // --- background.js : service worker avec chrome et fetch simules ------------
 function creerContexte(etat) {
   const journal = { badges: [], titres: [], ouvertures: 0, requetes: [], minuteurs: [] };
@@ -120,7 +134,29 @@ function dernierBadge(journal) {
   return journal.badges[journal.badges.length - 1];
 }
 
+async function scenarioConnexion() {
+  const appels = [];
+  function faux(statut) {
+    return function (url, options) {
+      appels.push({ url: url, options: options });
+      return statut === 'reseau' ? Promise.reject(new Error('down')) : Promise.resolve({ status: statut });
+    };
+  }
+  let r = await E.tester(faux(200), 'https://bobine.exemple', 'bon');
+  egal('connexion 200: message', r.texte, 'Connecté à https://bobine.exemple');
+  verifier('connexion 200: ok', r.ok === true && r.statut === 200);
+  egal('connexion: URL appelee', appels[0].url, 'https://bobine.exemple/health');
+  egal('connexion: Bearer envoye', appels[0].options.headers.Authorization, 'Bearer bon');
+  r = await E.tester(faux(401), 'https://bobine.exemple', 'faux');
+  egal('connexion 401: message', r.texte, 'Jeton refusé par le serveur');
+  verifier('connexion 401: pas ok', r.ok === false && r.statut === 401);
+  r = await E.tester(faux('reseau'), 'bobine.exemple', 'bon');
+  egal('connexion reseau: message', r.texte, 'Serveur injoignable');
+  verifier('connexion reseau: pas ok', r.ok === false && r.statut === 0);
+}
+
 async function scenarios() {
+  await scenarioConnexion();
   // 1. Sans configuration : ouvre les options, n'envoie rien.
   let etat = { stockage: {}, repondre: function () { throw new Error('fetch ne doit pas partir'); } };
   let { contexte, journal } = creerContexte(etat);

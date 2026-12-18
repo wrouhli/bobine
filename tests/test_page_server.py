@@ -788,5 +788,143 @@ class ReglageDemander(unittest.TestCase):
             self.assertIn(motif, script, valeur)
 
 
+class ServeurPush(unittest.TestCase):
+    """POST /push : boîte à liens sur le serveur de la page, jeton INBOX_TOKEN seul."""
+
+    JETON = "jeton-de-test-0123456789abcdef"
+    LIEN = "https://www.instagram.com/reel/Cxyz123AbCd/"
+
+    def setUp(self):
+        import threading
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.vault = Path(self.tmp.name).resolve()
+        self.ecrire_config('INBOX_TOKEN="%s"\n' % self.JETON)
+        self.serveur = page_server.ServeurBobine(
+            ("127.0.0.1", 0), self.vault, mot_de_passe="mdp-de-page",
+            origine="https://bobine.exemple")
+        fil = threading.Thread(target=self.serveur.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        fil.start()
+
+        def fermer():
+            self.serveur.shutdown()
+            self.serveur.server_close()
+            fil.join(timeout=2)
+        self.addCleanup(fermer)
+
+    def ecrire_config(self, texte):
+        (self.vault / "config.env").write_text(texte, encoding="utf-8")
+
+    def requete(self, methode, chemin, corps=None, headers=None, hote="bobine.exemple"):
+        import http.client
+        h = {"Host": hote}
+        h.update(headers or {})
+        connexion = http.client.HTTPConnection("127.0.0.1", self.serveur.server_address[1], timeout=2)
+        try:
+            connexion.request(methode, chemin, body=corps, headers=h)
+            rep = connexion.getresponse()
+            return rep.status, rep.read().decode("utf-8")
+        finally:
+            connexion.close()
+
+    def push(self, corps=None, chemin="/push", bearer=JETON):
+        corps = self.LIEN if corps is None else corps
+        h = {"Authorization": "Bearer " + bearer} if bearer else {}
+        return self.requete("POST", chemin, corps, h)
+
+    def boite(self):
+        fichier = self.vault / "inbox.txt"
+        return fichier.read_text(encoding="utf-8") if fichier.exists() else None
+
+    def test_202_ajoute_le_lien_dans_la_boite_du_vault(self):
+        statut, texte = self.push()
+        self.assertEqual((statut, texte.strip()), (202, "1 lien(s) ajouté(s) à la boîte"))
+        self.assertEqual(self.boite(), self.LIEN + "\n")
+        self.push("https://youtu.be/AAA111 et https://youtu.be/BBB222")
+        self.assertEqual(self.boite().splitlines(),
+                         [self.LIEN, "https://youtu.be/AAA111", "https://youtu.be/BBB222"])
+
+    def test_jeton_dans_le_chemin_ou_la_requete(self):
+        self.assertEqual(self.push(chemin="/push/" + self.JETON, bearer="")[0], 202)
+        self.assertEqual(self.push(chemin="/push?token=" + self.JETON, bearer="")[0], 202)
+
+    def test_corps_json(self):
+        statut, _ = self.push('{"text":"https:\\/\\/youtu.be\\/JSON123"}')
+        self.assertEqual(statut, 202)
+        self.assertEqual(self.boite(), "https://youtu.be/JSON123\n")
+
+    def test_400_sans_lien_ou_corps_vide_ou_trop_grand(self):
+        self.assertEqual(self.push("pas de lien ici")[0], 400)
+        self.assertEqual(self.push("")[0], 400)
+        self.assertEqual(self.push(self.LIEN + " " + "x" * (page_server.MAX_CORPS_PUSH + 1))[0], 400)
+        self.assertIsNone(self.boite())
+
+    def test_401_jeton_faux_ou_absent_sans_ecriture(self):
+        self.assertEqual(self.push(bearer="mauvais")[0], 401)
+        self.assertEqual(self.push(bearer="")[0], 401)
+        self.assertEqual(self.push(chemin="/push/mauvais", bearer="")[0], 401)
+        self.assertIsNone(self.boite())
+
+    def test_pas_de_mot_de_passe_de_page_ni_de_controle_d_origine(self):
+        # Aucun en-tête Authorization Basic, Origin ou Sec-Fetch-Site : comme un service worker.
+        self.assertEqual(self.push()[0], 202)
+        self.assertEqual(self.requete("POST", "/push", self.LIEN,
+                                      {"Origin": "chrome-extension://abcdef",
+                                       "Sec-Fetch-Site": "cross-site",
+                                       "Authorization": "Bearer " + self.JETON})[0], 202)
+
+    def test_mot_de_passe_de_page_n_ouvre_pas_push(self):
+        import base64
+        basic = "Basic " + base64.b64encode(b"bobine:mdp-de-page").decode()
+        statut, _ = self.requete("POST", "/push", self.LIEN, {"Authorization": basic})
+        self.assertEqual(statut, 401)
+        self.assertIsNone(self.boite())
+
+    def test_503_sans_inbox_token_et_la_page_continue(self):
+        self.ecrire_config("NOM=\"x\"\n")
+        statut, texte = self.push()
+        self.assertEqual((statut, texte.strip()), (503, "INBOX_TOKEN absent de config.env"))
+        (self.vault / "vault.html").write_text("<html>page</html>", encoding="utf-8")
+        import base64
+        basic = "Basic " + base64.b64encode(b"bobine:mdp-de-page").decode()
+        statut, texte = self.requete("GET", "/vault.html", headers={"Authorization": basic})
+        self.assertEqual((statut, texte), (200, "<html>page</html>"))
+        self.assertEqual(self.requete("GET", "/health")[0], 200)
+
+    def test_404_autres_chemins_push(self):
+        for chemin in ("/pushx", "/push/a/b", "/push2/" + self.JETON):
+            with self.subTest(chemin=chemin):
+                self.assertEqual(self.push(chemin=chemin)[0], 404)
+        self.assertIsNone(self.boite())
+
+    def test_adresse_inconnue_refusee(self):
+        statut, _ = self.requete("POST", "/push", self.LIEN,
+                                 {"Authorization": "Bearer " + self.JETON}, hote="autre.exemple")
+        self.assertEqual(statut, 403)
+
+    def test_inbox_de_config_env(self):
+        cible = self.vault / "ailleurs" / "boite.txt"
+        self.ecrire_config('INBOX_TOKEN="%s"\nINBOX="%s"\n' % (self.JETON, cible))
+        self.assertEqual(self.push()[0], 202)
+        self.assertEqual(cible.read_text(encoding="utf-8"), self.LIEN + "\n")
+        self.assertIsNone(self.boite())
+
+    def test_health_avec_bearer_valide_faux_ou_absent(self):
+        self.assertEqual(self.requete("GET", "/health", headers={"Authorization": "Bearer " + self.JETON})[0], 200)
+        self.assertEqual(self.requete("GET", "/health", headers={"Authorization": "Bearer faux"})[0], 401)
+        self.assertEqual(self.requete("GET", "/health", headers={"Authorization": "Bearer "})[0], 401)
+        self.assertEqual(self.requete("GET", "/health")[0], 200)
+
+    def test_health_bearer_sans_inbox_token_configure(self):
+        self.ecrire_config("NOM=\"x\"\n")
+        self.assertEqual(self.requete("GET", "/health", headers={"Authorization": "Bearer x"})[0], 401)
+        self.assertEqual(self.requete("GET", "/health")[0], 200)
+
+    def test_le_jeton_n_apparait_dans_aucune_reponse(self):
+        for resultat in (self.push(), self.push(bearer="faux"), self.push("rien"),
+                         self.requete("GET", "/health", headers={"Authorization": "Bearer " + self.JETON})):
+            self.assertNotIn(self.JETON, resultat[1])
+
+
 if __name__ == "__main__":
     unittest.main()

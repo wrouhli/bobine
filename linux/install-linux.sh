@@ -730,6 +730,15 @@ fi
   fi
 } > config.env
 chmod 600 config.env
+# Jeton de l'extension Chromium et du serveur de liens : créé s'il manque, jamais remplacé.
+if ! grep -Eq '^INBOX_TOKEN=["'"'"']?[^"'"'"'[:space:]]' config.env; then
+  JETON_NOUVEAU="$("$PY" -c 'import secrets; print(secrets.token_hex(16))')"
+  if [ -n "$JETON_NOUVEAU" ]; then
+    sed -i '/^INBOX_TOKEN=["'"'"']*[[:space:]]*$/d' config.env   # ligne vide laissée par une ancienne config
+    { echo; echo "# Jeton de l'extension Chromium (ligne de couplage : ./activer-page-web.sh ton-domaine)"; echo "INBOX_TOKEN=\"$JETON_NOUVEAU\""; } >> config.env
+  fi
+  unset JETON_NOUVEAU
+fi
 ok "config.env écrit (clé comprise, lisible par toi seul)"
 
 # ---------------------------------------------------------------- 6. dépendances
@@ -988,7 +997,8 @@ if [ "${DEMANDER_ACTIF:-non}" = oui ]; then
 else
   printf "   4. Ta page : %s/vault.html  (et graph.html)\n" "${VAULT_EFFECTIF:-$SCRIPT_DIR}"
 fi
-printf "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens »\n"
+printf "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens ».\n"
+printf "      Extension Chromium : ./activer-page-web.sh ton-domaine.tld affiche la ligne à coller.\n"
 printf "   6. Un jour, pour arrêter Bobine sans supprimer tes fichiers :  ./desinstaller-linux.sh\n"
 if [ -z "$GARDE" ] || [ "$GARDE" = "maj" ]; then
   echo

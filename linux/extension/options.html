@@ -17,6 +17,8 @@
     button { padding: 8px 14px; font-size: 13px; border-radius: 6px; cursor: pointer;
              border: 1px solid var(--noir); background: #ffffff; color: var(--noir); }
     button.principal { background: var(--ambre); border-color: transparent; font-weight: 700; }
+    details { margin-top: 18px; }
+    summary { cursor: pointer; font-size: 13px; color: var(--gris); }
     #etat { margin-top: 12px; font-size: 13px; min-height: 18px; }
     #etat.ok { color: #15803d; }
     #etat.erreur { color: #b91c1c; }
@@ -24,19 +26,29 @@
 </head>
 <body>
   <h1>Envoyer à Bobine</h1>
-  <p class="aide">Un clic sur l'icône envoie l'adresse de la page courante dans la boîte à liens de ton serveur Bobine (<code>inbox.txt</code>).</p>
+  <p class="aide">Un clic sur l'icône envoie la page que tu regardes dans ta boîte à liens Bobine.</p>
 
-  <label for="serveur">Adresse du serveur</label>
-  <input id="serveur" type="url" placeholder="https://ton-serveur.exemple" autocomplete="off" spellcheck="false">
-  <p class="aide" style="margin-top:4px">Tu peux aussi coller ici l'adresse complète du raccourci (<code>https://ton-serveur/push/JETON</code>) : le jeton est extrait tout seul.</p>
-
-  <label for="jeton">Jeton (<code>INBOX_TOKEN</code>)</label>
-  <input id="jeton" type="password" placeholder="jeton de config.env" autocomplete="off" spellcheck="false">
+  <label for="ligne">Ligne de couplage</label>
+  <input id="ligne" type="text" placeholder="https://ton-domaine/push/..." autocomplete="off" spellcheck="false">
+  <p class="aide" style="margin-top:4px">Sur ton serveur, <code>./activer-page-web.sh ton-domaine.tld</code> affiche cette ligne. Colle-la ici, puis clique sur Connecter.</p>
 
   <div class="actions">
-    <button id="enregistrer" class="principal" type="button">Enregistrer</button>
-    <button id="tester" type="button">Tester la connexion</button>
+    <button id="connecter" class="principal" type="button">Connecter</button>
   </div>
+
+  <details id="reglages">
+    <summary>Réglages manuels</summary>
+    <label for="serveur">Adresse du serveur</label>
+    <input id="serveur" type="url" placeholder="https://ton-serveur.exemple" autocomplete="off" spellcheck="false">
+
+    <label for="jeton">Jeton (<code>INBOX_TOKEN</code>)</label>
+    <input id="jeton" type="password" placeholder="jeton de config.env" autocomplete="off" spellcheck="false">
+
+    <div class="actions">
+      <button id="enregistrer" type="button">Enregistrer</button>
+      <button id="tester" type="button">Tester la connexion</button>
+    </div>
+  </details>
   <div id="etat" role="status"></div>
 
   <script src="envoi.js"></script>

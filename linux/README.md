@@ -114,18 +114,24 @@ proxy ou un tunnel placé devant peut encore enregistrer les adresses complètes
 
 Pour envoyer une page depuis le navigateur d'un ordinateur en un clic sur une
 icône, au lieu d'un signet à créer et à retrouver dans les favoris. L'extension
-vit dans `extension/` de ce dossier et parle au serveur de liens ci-dessus : il
-faut donc qu'il tourne et que son adresse soit joignable depuis l'ordinateur.
+vit dans `extension/` de ce dossier. Aucun fichier à éditer, aucun jeton à
+fabriquer : le même domaine HTTPS que ta page sert aussi l'envoi de liens.
 
-1. Dans Chrome, ouvre `chrome://extensions` (Edge : `edge://extensions`) et
-   active le **mode développeur** ;
-2. **Charger l'extension non empaquetée**, puis choisis le dossier `extension/`
-   du dépôt ;
-3. clique sur l'icône **Envoyer à Bobine** dans la barre d'outils, renseigne
-   l'adresse du serveur (`https://TON-SERVEUR`) et le jeton `INBOX_TOKEN`, puis
-   **Enregistrer**. Coller l'adresse complète du raccourci
-   (`https://TON-SERVEUR/push/JETON`) dans le champ serveur suffit : le jeton
-   est extrait tout seul. **Tester la connexion** appelle `/health`.
+1. Sur le serveur, `./activer-page-web.sh ton-domaine.tld` ouvre ta page et
+   affiche à la fin une ligne de couplage, `https://ton-domaine.tld/push/JETON`
+   (le jeton `INBOX_TOKEN` est créé dans `config.env` s'il manque, puis gardé :
+   relancer le script réaffiche la même ligne) ;
+2. dans Chrome, ouvre `chrome://extensions` (Edge : `edge://extensions`), active
+   le **mode développeur**, **Charger l'extension non empaquetée**, puis choisis
+   le dossier `extension/` du dépôt ;
+3. clique sur l'icône **Envoyer à Bobine**, colle la ligne de couplage, puis
+   **Connecter**. L'extension répond « Connecté à https://ton-domaine.tld »,
+   « Jeton refusé par le serveur » ou « Serveur injoignable ».
+
+Un domaine nu (`ton-domaine.tld`) est accepté dans le champ, avec le jeton à
+saisir dans « Réglages manuels » (adresse du serveur, jeton, **Enregistrer**,
+**Tester la connexion**). L'extension peut aussi pointer vers `inbox_server.py`
+(mêmes jeton et route `/push`, `/health` accepte aussi le jeton en Bearer).
 
 Sur la page d'une vidéo, un clic sur l'icône envoie l'adresse courante dans
 `inbox.txt` :
@@ -139,6 +145,12 @@ Sur la page d'une vidéo, un clic sur l'icône envoie l'adresse courante dans
 L'extension demande `activeTab` (lire l'adresse de l'onglet au clic) et
 l'accès aux adresses http/https pour joindre ton serveur. Le jeton reste dans
 le stockage local du navigateur.
+
+Limite : si ton domaine est derrière Cloudflare Access, l'extension n'a pas de
+cookie de session et sera bloquée. Ajoute une règle de contournement (Bypass)
+pour le chemin `/push` et pour `/health`, ou utilise un autre nom d'hôte pour
+l'envoi de liens. `/push` ne demande pas le mot de passe de la page : il
+s'authentifie uniquement par `INBOX_TOKEN`.
 
 Côté téléphone, rien ne change : iOS n'accepte pas les extensions Chromium et
 l'app Facebook ouvre son propre panneau de partage. Garde le raccourci iPhone

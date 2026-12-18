@@ -1,5 +1,5 @@
 /* background.js : service worker : un clic sur l'icône envoie l'adresse de
-   l'onglet actif dans la boîte à liens de Bobine (inbox_server.py). */
+   l'onglet actif dans la boîte à liens de Bobine (page_server.py ou inbox_server.py). */
 importScripts('envoi.js');
 
 const DELAI_BADGE_MS = 2500;
@@ -29,7 +29,7 @@ async function envoyer(tab) {
   const configuration = await lireConfiguration();
   if (!configuration.serveur || !configuration.jeton) {
     await afficherBadge('?', '#ca8a04',
-      'Envoyer à Bobine : renseigne le serveur et le jeton dans les options.');
+      'Envoyer à Bobine : colle la ligne de couplage dans les options.');
     effacerBadgePlusTard();
     await chrome.runtime.openOptionsPage();
     return { ok: false, raison: 'configuration' };

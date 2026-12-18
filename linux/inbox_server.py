@@ -26,61 +26,17 @@ Usage :
 
 import argparse
 import hmac
-import json
-import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ingest import MOTIF_LIEN  # même motif que l'ingestion : une seule source
+# Fonctions pures partagées avec page_server.py : une seule source (ingest.py).
+from ingest import MOTIF_LIEN, extraire_texte, jeton_de_config, liens_du_corps, masquer_jeton  # noqa: F401
 
 TAILLE_MAX_CORPS = 16 * 1024   # 16 Ko : largement assez pour quelques liens
 DELAI_LECTURE = 15             # secondes : un client trop lent est déconnecté
-
-
-def masquer_jeton(texte):
-    """Masque le jeton dans une ligne de journal (« /push/JETON », « token=… »)."""
-    texte = re.sub(r"(/push/)[^\s?#\"]+", r"\1***", texte)
-    return re.sub(r"(token=)[^\s&#\"]+", r"\1***", texte)
-
-
-def extraire_texte(corps):
-    """Texte utile d'un corps de requête : si c'est du JSON (les Raccourcis iOS
-    en envoient, avec les « / » échappés), on prend les chaînes qu'il contient ;
-    sinon le corps tel quel."""
-    texte = corps.strip()
-    if not texte.startswith(("{", "[")):
-        return corps
-    try:
-        donnees = json.loads(texte)
-    except (ValueError, RecursionError):
-        return corps
-
-    def collecter(element, morceaux):
-        if isinstance(element, str):
-            morceaux.append(element)
-        elif isinstance(element, dict):
-            for valeur in element.values():
-                collecter(valeur, morceaux)
-        elif isinstance(element, list):
-            for item in element:
-                collecter(item, morceaux)
-        return morceaux
-
-    return "\n".join(collecter(donnees, []))
-
-
-def liens_du_corps(corps):
-    """Extrait les liens reconnus d'un corps de requête (brut ou JSON, dédoublonné)."""
-    liens, vus = [], set()
-    for lien in MOTIF_LIEN.findall(extraire_texte(corps)):
-        lien = lien.rstrip(".,;")
-        if lien not in vus:
-            vus.add(lien)
-            liens.append(lien)
-    return liens
 
 
 def ajouter_a_la_boite(inbox, liens):
@@ -133,7 +89,16 @@ class BoiteHandler(BaseHTTPRequestHandler):
             self._repondre(200, "Bobine — boîte à liens.\n"
                                 "Dépose un lien :  POST /push  (jeton requis)")
         elif chemin == "/health":
-            self._repondre(200, "ok")
+            # Sans en-tête Bearer : vivant (200). Avec : teste vraiment le jeton.
+            entete = self.headers.get("Authorization", "")
+            if not entete.startswith("Bearer "):
+                self._repondre(200, "ok")
+            else:
+                fourni = entete[len("Bearer "):].strip()
+                if fourni and hmac.compare_digest(fourni.encode(), self.server.jeton.encode()):
+                    self._repondre(200, "ok")
+                else:
+                    self._repondre(401, "jeton manquant ou invalide")
         else:
             self._repondre(404, "inconnu")
 
@@ -168,19 +133,6 @@ class BoiteHandler(BaseHTTPRequestHandler):
         nombre = ajouter_a_la_boite(self.server.inbox, liens)
         print("%s — %d lien(s) ajouté(s) à %s" % (self.client_address[0], nombre, self.server.inbox), flush=True)
         self._repondre(202, "%d lien(s) ajouté(s) à la boîte" % nombre)
-
-
-def jeton_de_config(vault, script):
-    """Lit INBOX_TOKEN dans config.env (vault, puis dossier du script)."""
-    for dossier in (vault, script):
-        fichier = Path(dossier) / "config.env"
-        if not fichier.is_file():
-            continue
-        for ligne in fichier.read_text(encoding="utf-8").splitlines():
-            ligne = ligne.strip()
-            if ligne.startswith("INBOX_TOKEN="):
-                return ligne.split("=", 1)[1].strip().strip('"').strip("'")
-    return ""
 
 
 def main():
