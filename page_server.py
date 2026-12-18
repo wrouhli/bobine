@@ -27,14 +27,16 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import demander
+from ingest import jeton_de_config, liens_du_corps
 from enrichir import FICHIER_PROFIL, TAILLE_MAX_PROFIL, charger_config, empreinte_profil, lire_profil, resoudre_fournisseur
 
 FICHIERS = {"/": "vault.html", "/vault.html": "vault.html", "/graph.html": "graph.html"}
 TYPES = {nom: "text/html; charset=utf-8" for nom in FICHIERS.values()}
 MAX_CORPS = 32768
+MAX_CORPS_PUSH = 16 * 1024   # /push : quelques liens, jamais plus de 16 Ko
 MAX_CONNEXIONS = 12
 DELAI_ENTREE = 10
 DELAI_DEMANDE = 60
@@ -339,6 +341,21 @@ class ServeurBobine(ThreadingHTTPServer):
             self.admissions.append(maintenant)
             return True
 
+    def jeton_depot(self):
+        """INBOX_TOKEN de config.env, relu à chaque requête (comme DEMANDER)."""
+        try:
+            return jeton_de_config(self.vault, Path(__file__).resolve().parent)
+        except (OSError, ValueError):
+            return ""
+
+    def fichier_boite(self):
+        """Boîte à liens : INBOX de config.env s'il est défini, sinon VAULT/inbox.txt."""
+        try:
+            valeur = charger_config(Path(__file__).resolve().parent, self.vault).get("INBOX", "")
+        except (OSError, ValueError):
+            valeur = ""
+        return Path(valeur).expanduser() if valeur else self.vault / "inbox.txt"
+
     def demander_active(self):
         """Réglage DEMANDER de config.env (absent = oui). Relu à chaque requête :
         activer-demander.sh / desactiver-demander.sh agissent sans redémarrage."""
@@ -463,6 +480,15 @@ class PageHandler(BaseHTTPRequestHandler):
             return
         # Route historique de supervision, sans données privées.
         if chemin == "/health":
+            # Sans en-tête Bearer : vivant (200). Avec : teste vraiment INBOX_TOKEN
+            # (l'extension Chromium s'en sert pour valider le jeton collé).
+            entete = self._unique("Authorization") or ""
+            if entete.startswith("Bearer "):
+                attendu = self.server.jeton_depot()
+                fourni = entete[len("Bearer "):].strip()
+                if not (attendu and fourni and hmac.compare_digest(fourni.encode(), attendu.encode())):
+                    self._repondre(401, "jeton manquant ou invalide", "text/plain; charset=utf-8")
+                    return
             self._repondre(200, "ok", "text/plain; charset=utf-8")
             return
         if not self._auth():
@@ -518,7 +544,70 @@ class PageHandler(BaseHTTPRequestHandler):
         # Aucun accès intersite, aucune réponse Access-Control-Allow-*.
         self._erreur(403, "Les demandes depuis un autre site sont refusées.", "origine_refusee")
 
+    def _jeton_push(self, chemin, requete):
+        """Jeton de /push : « Authorization: Bearer … », « /push/JETON » ou « ?token=… »."""
+        entete = self._unique("Authorization") or ""
+        if entete.startswith("Bearer "):
+            return entete[len("Bearer "):].strip()
+        if chemin.startswith("/push/"):
+            return unquote(chemin[len("/push/"):])
+        for morceau in requete.split("&"):
+            nom, _, valeur = morceau.partition("=")
+            if nom == "token":
+                return unquote(valeur)
+        return ""
+
+    def _post_push(self, chemin, requete):
+        """Dépose des liens dans la boîte. Authentifié par INBOX_TOKEN seul : le
+        service worker de l'extension n'envoie ni cookie ni mot de passe de page,
+        et cette route ne touche à rien d'autre que inbox.txt."""
+        if not self._hote_page():
+            self._erreur(403, "Cette adresse n'est pas autorisée.", "adresse_refusee")
+            return
+        attendu = self.server.jeton_depot()
+        if not attendu:
+            self._repondre(503, "INBOX_TOKEN absent de config.env", "text/plain; charset=utf-8")
+            return
+        fourni = self._jeton_push(chemin, requete)
+        if not fourni or not hmac.compare_digest(fourni.encode("utf-8"), attendu.encode("utf-8")):
+            self._repondre(401, "jeton manquant ou invalide", "text/plain; charset=utf-8")
+            return
+        longueur = self._unique("Content-Length")
+        if (self.headers.get_all("Transfer-Encoding") or not longueur or not longueur.isascii()
+                or not longueur.isdecimal() or len(longueur) > 8
+                or not 1 <= int(longueur) <= MAX_CORPS_PUSH):
+            self._repondre(400, "corps vide ou trop grand", "text/plain; charset=utf-8")
+            return
+        corps = self.rfile.read(int(longueur)).decode("utf-8", errors="ignore")
+        self._entree_finie()
+        liens = liens_du_corps(corps)
+        if not liens:
+            self._repondre(400, "aucun lien Instagram/TikTok/YouTube/Facebook reconnu",
+                           "text/plain; charset=utf-8")
+            return
+        try:
+            boite = self.server.fichier_boite()
+            boite.parent.mkdir(parents=True, exist_ok=True)
+            with boite.open("a", encoding="utf-8") as f:
+                for lien in liens:
+                    f.write(lien + "\n")
+        except OSError:
+            self._repondre(500, "la boîte à liens n'est pas accessible en écriture",
+                           "text/plain; charset=utf-8")
+            return
+        self._repondre(202, "%d lien(s) ajouté(s) à la boîte" % len(liens), "text/plain; charset=utf-8")
+
     def do_POST(self):
+        morceaux = urlsplit(self.path)
+        if morceaux.path == "/push" or morceaux.path.startswith("/push/"):
+            if morceaux.path.count("/") > 2:
+                self._repondre(404, "inconnu", "text/plain; charset=utf-8")
+            else:
+                self._post_push(morceaux.path, morceaux.query)
+            return
+        if morceaux.path.startswith("/push"):
+            self._repondre(404, "inconnu", "text/plain; charset=utf-8")
+            return
         if not self._auth():
             return
         if self.path not in ("/api/demander", "/api/profil"):

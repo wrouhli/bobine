@@ -108,3 +108,40 @@ class MasquerJeton(unittest.TestCase):
     def test_sans_jeton(self):
         self.assertEqual(inbox_server.masquer_jeton('"POST /push HTTP/1.1" 401 -'),
                          '"POST /push HTTP/1.1" 401 -')
+
+
+class HealthJeton(unittest.TestCase):
+    """GET /health : sans en-tête = vivant ; avec Bearer = le jeton est réellement testé."""
+
+    def setUp(self):
+        import threading
+        self.serveur = inbox_server.ThreadingHTTPServer(("127.0.0.1", 0), inbox_server.BoiteHandler)
+        self.serveur.jeton = "bon-jeton"
+        self.serveur.inbox = Path("/nonexistent/inbox.txt")
+        fil = threading.Thread(target=self.serveur.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        fil.start()
+
+        def fermer():
+            self.serveur.shutdown()
+            self.serveur.server_close()
+            fil.join(timeout=2)
+        self.addCleanup(fermer)
+
+    def health(self, entete=None):
+        import http.client
+        connexion = http.client.HTTPConnection("127.0.0.1", self.serveur.server_address[1], timeout=2)
+        try:
+            connexion.request("GET", "/health", headers={"Authorization": entete} if entete else {})
+            return connexion.getresponse().status
+        finally:
+            connexion.close()
+
+    def test_sans_entete(self):
+        self.assertEqual(self.health(), 200)
+
+    def test_bearer_valide(self):
+        self.assertEqual(self.health("Bearer bon-jeton"), 200)
+
+    def test_bearer_faux_ou_vide(self):
+        self.assertEqual(self.health("Bearer faux"), 401)
+        self.assertEqual(self.health("Bearer "), 401)

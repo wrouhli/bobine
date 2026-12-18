@@ -9,10 +9,11 @@
 #   ./activer-page-web.sh bobine.mon-domaine.tld [--vault ~/Bobine] [--tunnel bobine-page]
 #
 # Le script, sans jamais utiliser sudo :
-#   1. crée un mot de passe (PAGE_PASSWORD) si nécessaire, et le note dans config.env ;
+#   1. crée un mot de passe (PAGE_PASSWORD) et un jeton d'extension (INBOX_TOKEN) si nécessaire,
+#      et les note dans config.env ;
 #   2. crée (ou réutilise) un tunnel Cloudflare dédié + sa route DNS ;
 #   3. installe deux services systemd --user : la page et le tunnel ;
-#   4. vérifie que tout répond.
+#   4. vérifie que tout répond, puis affiche la ligne de couplage de l'extension Chromium.
 # Ton tunnel ssh existant n'est jamais touché : c'est un tunnel à part.
 
 set -u
@@ -153,13 +154,20 @@ try:
     if len(passwords) > 1:
         raise ValueError("plusieurs mots de passe configurés")
     new = secrets.token_hex(16) if not passwords or not passwords[0] else ""
+    # Jeton de l'extension Chromium : créé une seule fois, jamais modifié ensuite.
+    jetons = [line.split("=", 1)[1].strip().strip('"').strip("'") for line in lines
+              if re.match(r"^\s*INBOX_TOKEN\s*=", line)]
+    nouveau_jeton = secrets.token_hex(16) if not any(jetons) else ""
     kept = [line for line in lines if not re.match(r"^\s*PAGE_ORIGIN\s*=", line)
-            and not (new and re.match(r"^\s*PAGE_PASSWORD\s*=", line))]
+            and not (new and re.match(r"^\s*PAGE_PASSWORD\s*=", line))
+            and not (nouveau_jeton and re.match(r"^\s*INBOX_TOKEN\s*=", line))]
     updated = "".join(kept)
     if updated and not updated.endswith("\n"):
         updated += "\n"
     if new:
         updated += 'PAGE_PASSWORD="' + new + '"\n'
+    if nouveau_jeton:
+        updated += 'INBOX_TOKEN="' + nouveau_jeton + '"\n'
     updated += 'PAGE_ORIGIN="' + sys.argv[2] + '"\n'
     fd, temp = tempfile.mkstemp(prefix=".config-page-", dir=config.parent)
     try:
@@ -186,6 +194,21 @@ else
   ok "mot de passe conservé dans config.env (lisible par toi seul)"
 fi
 ok "origine publique enregistrée : https://$HOTE"
+# Jeton de l'extension : lu dans config.env, jamais passé en argument ni affiché ici.
+if ! "$PYTHON" - "$CONFIG" <<'PYTHON'
+import re
+import sys
+from pathlib import Path
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    if re.match(r"^\s*INBOX_TOKEN\s*=", line) and line.split("=", 1)[1].strip().strip('"').strip("'"):
+        sys.exit(0)
+sys.exit(1)
+PYTHON
+then
+  avis "INBOX_TOKEN introuvable dans config.env : l'extension ne pourra pas se connecter."
+  exit 1
+fi
+ok "jeton de l'extension présent dans config.env (INBOX_TOKEN)"
 
 # ------------------------------------------------------------ 3. le tunnel
 if cloudflared tunnel list 2>/dev/null | awk -v n="$NOM_TUNNEL" '$2==n {trouve=1} END {exit !trouve}'; then
@@ -273,6 +296,29 @@ else
 fi
 echo
 echo "  Ouvre :  https://$HOTE"
+# Ligne de couplage de l'extension : https://<hôte>/push/<jeton> (jeton relu dans config.env).
+LIGNE_EXTENSION="$("$PYTHON" - "$CONFIG" "$HOTE" <<'PYTHON'
+import re
+import sys
+from pathlib import Path
+from urllib.parse import quote
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    if re.match(r"^\s*INBOX_TOKEN\s*=", line):
+        jeton = line.split("=", 1)[1].strip().strip('"').strip("'")
+        if jeton:
+            print("https://" + sys.argv[2] + "/push/" + quote(jeton, safe=""))
+            break
+PYTHON
+)"
+if [ -n "$LIGNE_EXTENSION" ]; then
+  echo
+  echo "  Extension Chrome (ordinateur)"
+  echo "    Colle cette ligne dans l'extension : $LIGNE_EXTENSION"
+  echo "    Puis clique sur Connecter. Sur la page d'une vidéo, un clic sur l'icône l'envoie à Bobine."
+else
+  avis "ligne de couplage de l'extension indisponible : vérifie INBOX_TOKEN dans $CONFIG"
+fi
+echo
 echo "  Pour tout retirer :"
 echo "    systemctl --user disable --now bobine-page.service bobine-tunnel.service"
 echo "    cloudflared tunnel delete $NOM_TUNNEL"

@@ -115,6 +115,50 @@ On a video page, one click on the bookmark sends the current address to
 required: the server does not answer cross-site preflight requests (OPTIONS),
 which an `Authorization` header would trigger instead.
 
+## Chromium extension (Chrome, Edge, Brave)
+
+To send a page from a desktop browser with one click on an icon, instead of
+creating a bookmark and hunting for it in the bookmarks bar. The extension lives
+in `extension/` in this folder. No file to edit, no token to craft: the same
+HTTPS domain that serves your page also takes the links.
+
+1. On the server, `./activer-page-web.sh your-domain.tld` opens your page and
+   prints a pairing line at the end, `https://your-domain.tld/push/TOKEN` (the
+   `INBOX_TOKEN` is created in `config.env` if missing, then kept: running the
+   script again prints the same line);
+2. in Chrome, open `chrome://extensions` (Edge: `edge://extensions`), turn on
+   **Developer mode**, **Load unpacked**, then pick the `extension/` folder of
+   the repo;
+3. click the **Envoyer à Bobine** icon, paste the pairing line, then click
+   **Connecter**. The extension answers "Connecté à https://your-domain.tld",
+   "Jeton refusé par le serveur" (token refused) or "Serveur injoignable"
+   (server unreachable).
+
+A bare domain (`your-domain.tld`) is accepted in the field, with the token typed
+under "Réglages manuels" (server address, token, **Enregistrer**, **Tester la
+connexion**). The extension can also point at `inbox_server.py` (same token and
+`/push` route; `/health` also checks the token sent as Bearer).
+
+On a video page, one click on the icon sends the current address to `inbox.txt`:
+
+- green `OK` badge: link added (the server answers 202);
+- orange `?` badge: no link recognised on the page (400);
+- red `!` badge: token refused (401);
+- red `X` badge: server unreachable or other answer, the detail shows on hover.
+
+The extension asks for `activeTab` (read the tab address on click) and access
+to http/https addresses to reach your server. The token stays in the browser's
+local storage.
+
+Limit: if your domain sits behind Cloudflare Access, the extension has no
+session cookie and will be blocked. Add a Bypass rule for the `/push` and
+`/health` paths, or use another hostname for link delivery. `/push` does not ask
+for the page password: it authenticates with `INBOX_TOKEN` only.
+
+Nothing changes on the phone: iOS does not accept Chromium extensions and the
+Facebook app opens its own share panel. Keep the iPhone shortcut and the
+bookmarklet.
+
 ## Viewing the page
 
 `vault.html` (and `graph.html`) live in the vault folder. A few options:

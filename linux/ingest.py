@@ -146,6 +146,62 @@ def _canonique_facebook(lien):
     return "https://www.facebook.com" + chemin
 
 
+def masquer_jeton(texte):
+    """Masque le jeton dans une ligne de journal (« /push/JETON », « token=… »)."""
+    texte = re.sub(r"(/push/)[^\s?#\"]+", r"\1***", texte)
+    return re.sub(r"(token=)[^\s&#\"]+", r"\1***", texte)
+
+
+def extraire_texte(corps):
+    """Texte utile d'un corps de requête : si c'est du JSON (les Raccourcis iOS
+    en envoient, avec les « / » échappés), on prend les chaînes qu'il contient ;
+    sinon le corps tel quel."""
+    texte = corps.strip()
+    if not texte.startswith(("{", "[")):
+        return corps
+    try:
+        donnees = json.loads(texte)
+    except (ValueError, RecursionError):
+        return corps
+
+    def collecter(element, morceaux):
+        if isinstance(element, str):
+            morceaux.append(element)
+        elif isinstance(element, dict):
+            for valeur in element.values():
+                collecter(valeur, morceaux)
+        elif isinstance(element, list):
+            for item in element:
+                collecter(item, morceaux)
+        return morceaux
+
+    return "\n".join(collecter(donnees, []))
+
+
+def liens_du_corps(corps):
+    """Extrait les liens reconnus d'un corps de requête (brut ou JSON, dédoublonné)."""
+    liens, vus = [], set()
+    for lien in MOTIF_LIEN.findall(extraire_texte(corps)):
+        lien = lien.rstrip(".,;")
+        if lien not in vus:
+            vus.add(lien)
+            liens.append(lien)
+    return liens
+
+
+def jeton_de_config(vault, script):
+    """Lit INBOX_TOKEN dans config.env (vault, puis dossier du script)."""
+    for dossier in (vault, script):
+        fichier = Path(dossier) / "config.env"
+        if not fichier.is_file():
+            continue
+        for ligne in fichier.read_text(encoding="utf-8").splitlines():
+            ligne = ligne.strip()
+            if ligne.startswith("INBOX_TOKEN="):
+                return ligne.split("=", 1)[1].strip().strip('"').strip("'")
+    return ""
+
+
 def extraire_liens(chemin):
     """Récupère toutes les URLs TikTok/Instagram/YouTube/Facebook d'un fichier, quel que soit
     son format (txt, csv, json d'export). Les doublons sont supprimés, y compris
