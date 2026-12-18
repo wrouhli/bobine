@@ -86,6 +86,37 @@ To use it remotely, expose it properly via your tunnel (Cloudflare Tunnel, Tails
 
 Prefer the `Authorization: Bearer …` header. The server also accepts the token in the address (`/push/TOKEN` or `?token=…`) for shortcuts that cannot set headers; Bobine masks it in its own log, but a proxy or tunnel in front may still record full addresses.
 
+## Chromium extension (Chrome, Edge, Brave)
+
+To send a page from a desktop browser with one click on an icon, instead of
+creating a bookmark and hunting for it in the bookmarks bar. The extension lives
+in `extension/` in this folder and talks to the link server above: the server
+must be running and reachable from your computer.
+
+1. In Chrome, open `chrome://extensions` (Edge: `edge://extensions`) and turn on
+   **Developer mode**;
+2. **Load unpacked**, then pick the `extension/` folder of the repo;
+3. click the **Envoyer à Bobine** icon in the toolbar, fill in the server
+   address (`https://YOUR-SERVER`) and the `INBOX_TOKEN` token, then **Save**.
+   Pasting the full shortcut address (`https://YOUR-SERVER/push/TOKEN`) into
+   the server field is enough: the token is extracted automatically. **Test the
+   connection** calls `/health`.
+
+On a video page, one click on the icon sends the current address to `inbox.txt`:
+
+- green `OK` badge: link added (the server answers 202);
+- orange `?` badge: no link recognised on the page (400);
+- red `!` badge: token refused (401);
+- red `X` badge: server unreachable or other answer, the detail shows on hover.
+
+The extension asks for `activeTab` (read the tab address on click) and access
+to http/https addresses to reach your server. The token stays in the browser's
+local storage.
+
+Nothing changes on the phone: iOS does not accept Chromium extensions and the
+Facebook app opens its own share panel. Keep the iPhone shortcut and the
+bookmarklet.
+
 ## Viewing the page
 
 `vault.html` (and `graph.html`) live in the vault folder. A few options:

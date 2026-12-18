@@ -110,6 +110,40 @@ dans l'adresse (`/push/JETON` ou `?token=…`) pour les raccourcis qui ne savent
 pas ajouter d'en-tête ; Bobine le masque dans son propre journal, mais un
 proxy ou un tunnel placé devant peut encore enregistrer les adresses complètes.
 
+## Extension Chromium (Chrome, Edge, Brave)
+
+Pour envoyer une page depuis le navigateur d'un ordinateur en un clic sur une
+icône, au lieu d'un signet à créer et à retrouver dans les favoris. L'extension
+vit dans `extension/` de ce dossier et parle au serveur de liens ci-dessus : il
+faut donc qu'il tourne et que son adresse soit joignable depuis l'ordinateur.
+
+1. Dans Chrome, ouvre `chrome://extensions` (Edge : `edge://extensions`) et
+   active le **mode développeur** ;
+2. **Charger l'extension non empaquetée**, puis choisis le dossier `extension/`
+   du dépôt ;
+3. clique sur l'icône **Envoyer à Bobine** dans la barre d'outils, renseigne
+   l'adresse du serveur (`https://TON-SERVEUR`) et le jeton `INBOX_TOKEN`, puis
+   **Enregistrer**. Coller l'adresse complète du raccourci
+   (`https://TON-SERVEUR/push/JETON`) dans le champ serveur suffit : le jeton
+   est extrait tout seul. **Tester la connexion** appelle `/health`.
+
+Sur la page d'une vidéo, un clic sur l'icône envoie l'adresse courante dans
+`inbox.txt` :
+
+- badge vert `OK` : lien ajouté (le serveur répond 202) ;
+- badge orange `?` : aucun lien reconnu sur la page (400) ;
+- badge rouge `!` : jeton refusé (401) ;
+- badge rouge `X` : serveur injoignable ou autre réponse, le détail s'affiche
+  au survol de l'icône.
+
+L'extension demande `activeTab` (lire l'adresse de l'onglet au clic) et
+l'accès aux adresses http/https pour joindre ton serveur. Le jeton reste dans
+le stockage local du navigateur.
+
+Côté téléphone, rien ne change : iOS n'accepte pas les extensions Chromium et
+l'app Facebook ouvre son propre panneau de partage. Garde le raccourci iPhone
+et le signet.
+
 ## Consulter la page
 
 `vault.html` (et `graph.html`) vivent dans le dossier du vault. Quelques options :

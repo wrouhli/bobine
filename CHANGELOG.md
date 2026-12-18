@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Extension Chromium** : une extension Manifest V3 (`linux/extension/`) envoie la page courante dans `inbox.txt` d'un clic sur une icône de la barre d'outils, au lieu d'un signet à créer et à retrouver. Page d'options pour l'adresse du serveur et le jeton (coller l'adresse complète du raccourci `…/push/JETON` suffit), bouton « Tester la connexion », badge de retour (OK, ?, !, X) et détail au survol. Pour Chrome, Edge et Brave sur ordinateur ; iOS n'accepte pas les extensions Chromium, le raccourci iPhone reste la voie mobile.
 - **Facebook** : les liens de vidéos Facebook (`facebook.com/watch`, Reels, `/videos/`, liens courts `fb.watch`) sont désormais reconnus, sauvegardés (fiche `fb_…`) et affichés avec leur glyphe dans la page. Avant, ils étaient ignorés en amont. Le téléchargement de l'audio prend maintenant la meilleure piste audio, ou à défaut la vidéo entière dont le son est extrait : Facebook n'expose pas de piste audio seule. Les vidéos publiques passent sans cookies ; les groupes privés et certains Reels demandent le `cookies.txt` configuré (`COOKIES=`), qui est envoyé à Facebook comme à Instagram et TikTok (YouTube reste exclu).
 - **Fiches** : « Voir la vidéo » et « Poser une question sur cette vidéo » ont désormais un vrai espace entre eux et sont alignés sur la même ligne (avant : collés l'un à l'autre, second légèrement décalé vers le bas). Sur écran étroit, les deux boutons s'empilent proprement au lieu de déborder.
 
