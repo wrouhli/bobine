@@ -1632,6 +1632,8 @@ def plateforme_de(lien):
         return "instagram"
     if "tiktok.com" in l:
         return "tiktok"
+    if "facebook.com" in l or "fb.watch" in l:
+        return "facebook"
     return ""
 
 
@@ -1639,6 +1641,7 @@ GLYPHES = {
     "youtube": '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.6" y="5.4" width="18.8" height="13.2" rx="4"/><path d="M10.4 9.4l4.6 2.6-4.6 2.6z" fill="currentColor" stroke="none"/></svg>',
     "instagram": '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor" stroke="none"/></svg>',
     "tiktok": '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.8 4v9.4a3.7 3.7 0 1 1-2.8-3.57"/><path d="M14.8 4c.4 2.3 1.9 3.8 4.1 4"/></svg>',
+    "facebook": '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M13.4 20.8v-7.6h2.5l.4-2.9h-2.9V8.5c0-.8.3-1.4 1.5-1.4h1.5V4.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.6 1.3-3.6 3.7v2.2H8.1v2.9h2.5v7.6"/></svg>',
 }
 
 
@@ -1923,7 +1926,8 @@ ICONE_RETOUR = ('<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'
                 '<path d="M15 18l-6-6 6-6"/></svg>')
 ICONE_LOUPE = ('<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'
                '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>')
-LIBELLES_PLATEFORMES = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok"}
+LIBELLES_PLATEFORMES = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok",
+                        "facebook": "Facebook"}
 
 
 def rendre_carte(e):

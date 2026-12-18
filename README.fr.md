@@ -164,7 +164,7 @@ Sur ton iPhone, app **Raccourcis** (« Shortcuts ») :
 5. ⓘ → active « **Show in Share Sheet** », type : URLs uniquement ;
 6. nomme-le « **Send to Bobine** ».
 
-Usage : dans Instagram/TikTok/YouTube → **Partager → Send to Bobine**. C'est tout.
+Usage : dans Instagram/TikTok/YouTube/Facebook → **Partager → Send to Bobine**. C'est tout.
 
 ### Demander à Bobine, depuis la page
 
@@ -179,7 +179,7 @@ Désactivé, ta page reste lisible ; seuls le chat et la modification du profil 
 
 Sur Mac, la page avec Demander ne tourne que sur ce Mac. Sur iPhone, le chat est disponible depuis l'adresse protégée de ton serveur Linux. Le fichier `vault.html` et sa copie iCloud restent en lecture seule : aucun bouton de chat inutilisable.
 
-Bobine cherche localement puis envoie au service d'IA jusqu'à cinq fiches sous forme d'extraits, la question, le court historique et ton profil si tu en as écrit un. Il ne fait aucune recherche sur Internet. Si rien ne correspond, il le dit sans appel au service. Les liens permettent de vérifier la réponse, pas de garantir chaque affirmation.
+Bobine cherche localement puis envoie au service d'IA jusqu'à cinq fiches par défaut sous forme d'extraits, la question, le court historique et ton profil si tu en as écrit un. Il ne fait aucune recherche sur Internet. Si rien ne correspond, il le dit sans appel au service. Les liens permettent de vérifier la réponse, pas de garantir chaque affirmation. Dans `config.env`, règle `DEMANDER_FICHES` entre 5 et 10. Le plafond s’applique dès la prochaine question.
 
 La conversation reste dans l'onglet et n'est pas enregistrée sur disque. Ton profil se modifie aussi depuis la page, dans **Profil**. Enregistrer ne coûte rien : les blocs « Pour toi » se mettent à jour aux prochains passages, et les anciens sont masqués tout de suite. Sur la copie iCloud, le profil reste en lecture.
 
@@ -352,7 +352,7 @@ Tout tourne très bien : chaque fiche est quand même créée avec sa transcript
 Ce n'est pas un remplaçant : Bobine **fabrique** ta bibliothèque. Les fiches sont de simples fichiers Markdown (`raw/`), que tu peux ouvrir avec n'importe quel outil, y compris Obsidian.
 
 **Ça marche depuis quelles apps ?**
-Instagram (Reels), TikTok et YouTube : des liens vers ces trois-là, partagés depuis ton iPhone ou collés n'importe où.
+Instagram (Reels), TikTok, YouTube et Facebook : des liens vers ces quatre-là (vidéos, Reels, liens courts `fb.watch`), partagés depuis ton iPhone ou collés n'importe où. Les vidéos Facebook publiques passent sans cookies ; les groupes privés et certains Reels demandent une session connectée (`COOKIES=`).
 
 ## Contribuer
 

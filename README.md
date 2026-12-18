@@ -164,7 +164,7 @@ On your iPhone, in the **Shortcuts** app:
 5. ⓘ → enable **"Show in Share Sheet"**, type: URLs only;
 6. name it **"Send to Bobine"**.
 
-Usage: in Instagram/TikTok/YouTube → **Share → Send to Bobine**. That's it.
+Usage: in Instagram/TikTok/YouTube/Facebook → **Share → Send to Bobine**. That's it.
 
 ### Ask Bobine from the page
 
@@ -179,7 +179,7 @@ When off, your page stays readable; only chat and in-page profile editing go awa
 
 On Mac, the installer starts a page server reachable only from that Mac. On iPhone, chat is available through your Linux server's protected address. The standalone `vault.html` file and its iCloud copy remain read-only, without unusable chat buttons.
 
-Bobine searches locally, then sends excerpts from at most five cards, your question, short conversation history and optional profile to your AI provider. It does not browse the web. With no relevant match, it replies locally without a provider call. Citations help you check an answer; they do not guarantee every statement is correct.
+Bobine searches locally, then sends excerpts from up to five cards by default, your question, short conversation history and optional profile to your AI provider. It does not browse the web. With no relevant match, it replies locally without a provider call. Citations help you check an answer; they do not guarantee every statement is correct. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
 
 Conversation history lives only in the tab, not on disk. You can also edit your profile from the page, under **Profil**. Saving is free: "For you" blocks are refreshed over the next runs, and outdated ones are hidden right away. The iCloud copy stays read-only.
 
@@ -352,7 +352,7 @@ Everything runs fine: each card is still created with its transcription and desc
 It is not a replacement: Bobine **builds** your library. The cards are plain Markdown files (`raw/`), which you can open with any tool, including Obsidian.
 
 **Which apps does it work with?**
-Instagram (Reels), TikTok and YouTube links, shared from your iPhone or pasted anywhere.
+Instagram (Reels), TikTok, YouTube and Facebook links (videos, Reels, `fb.watch` short links), shared from your iPhone or pasted anywhere. Public Facebook videos work without cookies; private groups and some Reels need a logged-in session (`COOKIES=`).
 
 ## Contributing
 
