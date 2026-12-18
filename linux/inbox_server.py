@@ -17,7 +17,7 @@ Tunnel, Caddy, Tailscale…) — n'expose jamais ce port en clair sur internet.
 Routes :
     GET  /            petite page d'info (sans secret)
     GET  /health      ok
-    POST /push        corps = texte ; les liens Instagram/TikTok/YouTube sont
+    POST /push        corps = texte ; les liens Instagram/TikTok/YouTube/Facebook sont
                       extraits et ajoutés à inbox.txt (jeton requis)
 
 Usage :
@@ -162,7 +162,7 @@ class BoiteHandler(BaseHTTPRequestHandler):
         liens = liens_du_corps(corps)
         if not liens:
             print("POST /push — refusé : aucun lien reconnu dans %d octets reçus : %r" % (len(corps), corps[:120]), flush=True)
-            self._repondre(400, "aucun lien Instagram/TikTok/YouTube reconnu")
+            self._repondre(400, "aucun lien Instagram/TikTok/YouTube/Facebook reconnu")
             return
 
         nombre = ajouter_a_la_boite(self.server.inbox, liens)

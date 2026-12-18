@@ -164,7 +164,7 @@ Sur ton iPhone, app **Raccourcis** (« Shortcuts ») :
 5. ⓘ → active « **Show in Share Sheet** », type : URLs uniquement ;
 6. nomme-le « **Send to Bobine** ».
 
-Usage : dans Instagram/TikTok/YouTube → **Partager → Send to Bobine**. C'est tout.
+Usage : dans Instagram/TikTok/YouTube/Facebook → **Partager → Send to Bobine**. C'est tout.
 
 ### Demander à Bobine, depuis la page
 
@@ -352,7 +352,7 @@ Tout tourne très bien : chaque fiche est quand même créée avec sa transcript
 Ce n'est pas un remplaçant : Bobine **fabrique** ta bibliothèque. Les fiches sont de simples fichiers Markdown (`raw/`), que tu peux ouvrir avec n'importe quel outil, y compris Obsidian.
 
 **Ça marche depuis quelles apps ?**
-Instagram (Reels), TikTok et YouTube : des liens vers ces trois-là, partagés depuis ton iPhone ou collés n'importe où.
+Instagram (Reels), TikTok, YouTube et Facebook : des liens vers ces quatre-là (vidéos, Reels, liens courts `fb.watch`), partagés depuis ton iPhone ou collés n'importe où. Les vidéos Facebook publiques passent sans cookies ; les groupes privés et certains Reels demandent une session connectée (`COOKIES=`).
 
 ## Contribuer
 

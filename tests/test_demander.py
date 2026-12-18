@@ -464,6 +464,15 @@ class Demander(unittest.TestCase):
                 demander.repondre(self.vault, "vélo")
                 self.assertEqual(len(self._donnees()["fiches"]), 1)
 
+    def test_dedoublonnage_identifiant_facebook(self):
+        liens = ("https://www.facebook.com/watch/?v=10153231379946729&ref=a",
+                 "https://m.facebook.com/watch?v=10153231379946729&mibextid=b")
+        for i, lien in enumerate(liens):
+            self._fiche("alias%03d" % i, lien=lien)
+        demander.repondre(self.vault, "vélo")
+        self.assertEqual(len(self._donnees()["fiches"]), 1)
+        self.assertEqual(demander._cle_video({"lien": "https://fb.watch/abCd_12/", "id": "x"})[0], "video")
+
     def test_meilleur_doublon_garde_son_ancre_existante(self):
         self._fiche(titre="Atelier", resume="Un conseil.")
         self._fiche(titre="Vélo", resume="Vélo.")
