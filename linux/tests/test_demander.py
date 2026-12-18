@@ -496,13 +496,13 @@ class Demander(unittest.TestCase):
         self._fiche(titre="Atelier", resume="Un conseil.")
         self._fiche(titre="Vélo", resume="Vélo.")
         demander.repondre(self.vault, "vélo")
-        self.assertEqual([f["id"] for f in self._donnees()["fiches"]], ["f-yt_video001-2"])
-        # L'explicite conserve sa propre ancre, même si son doublon est plus pertinent.
-        resultat = demander.repondre(self.vault, "vélo", fiche="f-yt_video001")
         self.assertEqual([f["id"] for f in self._donnees()["fiches"]], ["f-yt_video001"])
-        self.assertEqual(resultat["sources"][0]["ancre"], "#f-yt_video001")
-        resultat = demander.repondre(self.vault, "autre sujet", fiche="f-yt_video001-2")
+        # L'explicite conserve sa propre ancre, même si son doublon est plus pertinent.
+        resultat = demander.repondre(self.vault, "vélo", fiche="f-yt_video001-2")
+        self.assertEqual([f["id"] for f in self._donnees()["fiches"]], ["f-yt_video001-2"])
         self.assertEqual(resultat["sources"][0]["ancre"], "#f-yt_video001-2")
+        resultat = demander.repondre(self.vault, "autre sujet", fiche="f-yt_video001")
+        self.assertEqual(resultat["sources"][0]["ancre"], "#f-yt_video001")
 
     def test_selection_explicite_interdit_toute_autre_citation(self):
         bon = self._fiche()

@@ -404,7 +404,7 @@ def _charger_bibliotheque(vault):
                 cache_memos[nom] = _memo_local(lecture.lire(memos, nom + ".json"))
             entree["memo"] = cache_memos.get(nom)
     # Même ordre stable et mêmes ancres que vault.html, AVANT le dédoublonnage.
-    entrees.sort(key=generate_page.cle_chronologique)
+    generate_page.trier_chronologique(entrees)
     return generate_page.attribuer_ids(generate_page.canonicaliser_themes(entrees)), profil
 
 
