@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 # ---------------------------------------------------------------- configuration
@@ -303,7 +304,7 @@ def compter_essais(vault, jour=None):
     Le compteur est séparé des statuts des liens : un nouvel échec ou un
     succès ne peut pas effacer la trace d'un essai déjà consommé."""
     vault = Path(vault)
-    jour = jour or f"{datetime.now():%Y-%m-%d}"
+    jour = jour or f"{datetime.now(ZoneInfo('Africa/Casablanca')):%Y-%m-%d}"
     fichier = vault / ".ingest-essais.json"
     if fichier.exists():
         donnees = json.loads(fichier.read_text(encoding="utf-8"))
@@ -317,7 +318,8 @@ def compter_essais(vault, jour=None):
     for fiche in (vault / "raw").glob("*.md"):
         if fiche.name.startswith("."):
             continue
-        if f"traite_le: {jour}" in fiche.read_text(encoding="utf-8", errors="ignore").splitlines()[:20]:
+        if any(ligne == f"traite_le: {jour}" or ligne.startswith(f"traite_le: {jour}T")
+               for ligne in fiche.read_text(encoding="utf-8", errors="ignore").splitlines()[:20]):
             total += 1
     journal = vault / "journal.json"
     if journal.exists():
@@ -337,7 +339,7 @@ def enregistrer_essai(vault, jour=None):
     """Réserve un essai avant toute requête. En cas d'échec d'écriture, on ne
     télécharge rien (un compteur fiable vaut mieux qu'une limite contournée)."""
     vault = Path(vault)
-    jour = jour or f"{datetime.now():%Y-%m-%d}"
+    jour = jour or f"{datetime.now(ZoneInfo('Africa/Casablanca')):%Y-%m-%d}"
     nombre = compter_essais(vault, jour) + 1
     ecrire_atomique(vault / ".ingest-essais.json",
                     json.dumps({"jour": jour, "nombre": nombre}))
@@ -631,7 +633,7 @@ genre: {genre}
 auteur: {auteur}
 duree_s: {meta.get("duration") or ""}
 texte: {source_texte}
-traite_le: {datetime.now():%Y-%m-%d}
+traite_le: {datetime.now(ZoneInfo("Africa/Casablanca")).isoformat(timespec="seconds")}
 statut: brut
 ---
 
@@ -787,7 +789,7 @@ def main():
                 "erreur": str(erreur)[:300],
                 "tentatives": tentatives,
                 # date de l'essai : le plafond quotidien compte aussi les échecs
-                "essai_le": f"{datetime.now():%Y-%m-%d}",
+                "essai_le": f"{datetime.now(ZoneInfo('Africa/Casablanca')):%Y-%m-%d}",
             }
             echecs += 1
         finally:

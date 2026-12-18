@@ -145,6 +145,91 @@ def generer(racine):
     return (racine / "vault.html").read_text(encoding="utf-8")
 
 
+class Chronologie(unittest.TestCase):
+    def test_heures_et_timeline(self):
+        from datetime import datetime
+        jour = datetime.now(generate_page.CASABLANCA).date().isoformat()
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = vault_demo(dossier)
+            horaires = {"yt_relance01": "19:15:00", "insta_avis01": "06:00:00",
+                        "insta_musique": "12:00:00"}
+            for nom, heure in horaires.items():
+                chemin = racine / "raw" / (nom + ".md")
+                chemin.write_text(re.sub(r"traite_le: .*", "traite_le: " + jour + "T" + heure,
+                                         chemin.read_text()), encoding="utf-8")
+            page = generer(racine)
+        cartes, suite = page.split('<nav class="timeline"', 1)
+        timeline = suite.split("</nav>", 1)[0]
+        ordre = ["f-insta_avis01", "f-insta_musique", "f-yt_relance01"]
+        for fragment in (cartes, timeline):
+            positions = [fragment.index('href="#' + nom + '"') for nom in ordre]
+            self.assertEqual(positions, sorted(positions))
+        self.assertEqual(timeline.count('class="timeline-jour"'), 2)
+        self.assertIn("Aujourd&#x27;hui", timeline)
+        self.assertIn("19:15", cartes)
+        self.assertIn("data-horodatage=", cartes)
+
+    @unittest.skipUnless(shutil.which("node"), "Node facultatif")
+    def test_synchro_filtres(self):
+        js = generate_page.TEMPLATE_LISTE.split("  /* ---- outils ---- */", 1)[1]
+        js = js.split("  /* ---- fiche :", 1)[0]
+        harnais = """
+const assert = require('node:assert/strict');
+function element(dataset = {}) {
+  return {dataset, hidden:false, value:'', listeners:{},
+    addEventListener(n,f){this.listeners[n]=f;},
+    querySelector(){return null;},setAttribute(){},
+    classList:{toggle(){}}};
+}
+const a=element({fiche:'a',themes:'ia',text:'matin'});
+const b=element({fiche:'b',themes:'seo',text:'soir'});
+const ra=element({fiche:'a'}), rb=element({fiche:'b'});
+const ja=element(), jb=element();
+ja.querySelector=()=>ra.hidden?null:ra;
+jb.querySelector=()=>rb.hidden?null:rb;
+const recherche=element(), compteur=element(), message=element();
+const tout=element({t:''}), ia=element({t:'ia'});
+const document={
+  getElementById(n){return {q:recherche,stats:compteur,vide:message}[n];},
+  querySelectorAll(n){return {'.carte':[a,b],'.timeline a':[ra,rb],
+    '.timeline-jour':[ja,jb],'.chip':[tout,ia]}[n]||[];},
+  addEventListener(){}
+};
+const parametre=null;
+"""
+        controles = """
+ia.listeners.click();
+assert.equal(b.hidden,true); assert.equal(rb.hidden,true); assert.equal(jb.hidden,true);
+tout.listeners.click();
+assert.equal(rb.hidden,false); assert.equal(jb.hidden,false);
+recherche.value='soir'; recherche.listeners.input();
+assert.equal(ra.hidden,true); assert.equal(ja.hidden,true); assert.equal(rb.hidden,false);
+recherche.value=''; recherche.listeners.input();
+assert.equal(ra.hidden,false); assert.equal(ja.hidden,false);
+"""
+        resultat = subprocess.run([shutil.which("node"), "-e", harnais + js + controles],
+                                  capture_output=True, text=True)
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+
+    def test_date_ancienne_et_iso(self):
+        from datetime import datetime
+        import os
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = vault_demo(dossier)
+            chemin = racine / "raw" / "yt_relance01.md"
+            instant = datetime(2026, 10, 10, 14, 25, tzinfo=generate_page.CASABLANCA).timestamp()
+            os.utime(chemin, (instant, instant))
+            entrees = generate_page.preparer_entrees(generate_page.lire_index(racine / "index.md"), racine)
+            entree = next(e for e in entrees if e["fichier"] == "yt_relance01")
+            self.assertEqual(entree["date"], "2026-10-10")
+            self.assertEqual(entree["heure"], "14:25")
+        self.assertEqual(generate_page.formater_date("2026-12-18T19:15:03+01:00"), "18 déc. 2026")
+        entree = {}
+        generate_page.dater_entree(entree, {"traite_le": "2026-10-10"})
+        self.assertEqual(entree["heure"], "")
+        self.assertTrue(entree["horodatage"])
+
+
 class FicheComplete(unittest.TestCase):
     """Étape 1 de la refonte : chaque vidéo a sa fiche complète dans la page."""
 
