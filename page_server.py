@@ -17,6 +17,7 @@ import hmac
 import json
 import math
 import os
+import re
 import secrets
 import socket
 import stat
@@ -30,6 +31,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import demander
+import generate_page
+from enrichir import decouper_index, _urls_d_un_bloc
+from ingest import lien_canonique
 from ingest import jeton_de_config, liens_du_corps
 from enrichir import FICHIER_PROFIL, TAILLE_MAX_PROFIL, charger_config, empreinte_profil, lire_profil, resoudre_fournisseur
 
@@ -137,6 +141,126 @@ def regenerer_page(vault):
     except (OSError, subprocess.TimeoutExpired):
         return False
 
+
+
+def fichier_regulier(chemin, facultatif=False):
+    try:
+        infos = chemin.lstat()
+    except FileNotFoundError:
+        if facultatif:
+            return False
+        raise
+    if not stat.S_ISREG(infos.st_mode):
+        raise ErreurProfil(409, "Un fichier particulier empêche la suppression.", "fichier_special")
+    return True
+
+
+def ecrire_octets(chemin, contenu):
+    fd, temporaire = tempfile.mkstemp(dir=chemin.parent)
+    try:
+        with os.fdopen(fd, "wb") as flux:
+            flux.write(contenu)
+            flux.flush()
+            os.fsync(flux.fileno())
+        os.replace(temporaire, chemin)
+    finally:
+        if os.path.exists(temporaire):
+            os.unlink(temporaire)
+
+
+def supprimer_fiche(vault, identifiant):
+    verrou = os.open(vault / ".bobine-suppression.lock",
+                     os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        infos = os.fstat(verrou)
+        if not stat.S_ISREG(infos.st_mode) or infos.st_nlink != 1:
+            raise OSError("verrou non régulier")
+        fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        verrou_watch = vault / ".watch.lock"
+        if verrou_watch.exists() or verrou_watch.is_symlink():
+            raise ErreurProfil(409, "Bobine met à jour la bibliothèque. Réessaie dans un instant.", "occupe")
+        index = vault / "index.md"
+        fichier_regulier(index, facultatif=True)
+        for dossier, motif in (("raw", "*.md"), ("memos", "*.json"), ("corbeille", None)):
+            chemin = vault / dossier
+            if chemin.is_symlink() or (chemin.exists() and not chemin.is_dir()):
+                raise ErreurProfil(409, "Un dossier particulier empêche la suppression.", "fichier_special")
+            if motif:
+                for fichier in chemin.glob(motif):
+                    fichier_regulier(fichier)
+        entrees = generate_page.attribuer_ids(generate_page.preparer_entrees(
+            generate_page.lire_index(index), vault))
+        entree = next((e for e in entrees if e["id"] == identifiant), None)
+        if entree is None:
+            raise ErreurProfil(404, "Cette fiche est introuvable.", "introuvable")
+        nom = entree["fichier"]
+        if not nom or Path(nom).name != nom:
+            raise ErreurProfil(409, "Le fichier de cette fiche est introuvable.", "fichier_special")
+        raw = vault / "raw" / (nom + ".md")
+        memo = vault / "memos" / (nom + ".json")
+        fichier_regulier(raw)
+        fichiers = [raw]
+        if fichier_regulier(memo, facultatif=True):
+            fichiers.append(memo)
+        journal = vault / "journal.json"
+        journal_present = fichier_regulier(journal, facultatif=True)
+        ancien_journal = journal.read_bytes() if journal_present else b"{}"
+        donnees = json.loads(ancien_journal)
+        if not isinstance(donnees, dict):
+            raise ValueError("journal invalide")
+        nouveau_journal = {k: v for k, v in donnees.items()
+                           if not isinstance(v, dict) or v.get("fiche") != raw.name}
+        ancien_index = index.read_bytes()
+        entete, blocs = decouper_index(index)
+        lien = lien_canonique(entree["lien"])
+        retires = [b for b in blocs if lien in {lien_canonique(u) for u in _urls_d_un_bloc(b)}]
+        if not retires:
+            raise ErreurProfil(409, "Cette fiche a changé. Recharge la page.", "fiche_modifiee")
+        # Use the same block boundaries, preserving the original bytes.
+        morceaux = re.split(rb"(?m)^### ", ancien_index)
+        blocs_octets = [b"### " + m for m in morceaux[1:]]
+        if len(blocs_octets) != len(blocs):
+            raise ValueError("index invalide")
+        nouveau_index = morceaux[0] + b"".join(b for b, texte in zip(blocs_octets, blocs) if texte not in retires)
+        bloc_retire = b"".join(b for b, texte in zip(blocs_octets, blocs) if texte in retires)
+        corbeille = vault / "corbeille"
+        corbeille.mkdir(exist_ok=True)
+        base = time.strftime("%Y%m%d-%H%M%S") + "-" + nom
+        destination = corbeille / base
+        suffixe = 2
+        while True:
+            try:
+                destination.mkdir(mode=0o700)
+                break
+            except FileExistsError:
+                destination = corbeille / (base + "-" + str(suffixe))
+                suffixe += 1
+        (destination / "index.md.avant").write_bytes(ancien_index)
+        (destination / "index.md.bloc").write_bytes(bloc_retire)
+        (destination / "journal.json.avant").write_bytes(ancien_journal)
+        deplaces = []
+        index_modifie = False
+        journal_modifie = False
+        try:
+            for fichier in fichiers:
+                fichier.rename(destination / fichier.name)
+                deplaces.append(fichier)
+            ecrire_octets(index, nouveau_index)
+            index_modifie = True
+            if journal_present:
+                ecrire_octets(journal, json.dumps(nouveau_journal, ensure_ascii=False, indent=2).encode("utf-8"))
+                journal_modifie = True
+        except OSError:
+            if journal_modifie:
+                ecrire_octets(journal, ancien_journal)
+            if index_modifie:
+                ecrire_octets(index, ancien_index)
+            for fichier in reversed(deplaces):
+                (destination / fichier.name).rename(fichier)
+            raise
+        return regenerer_page(vault)
+    finally:
+        os.close(verrou)
 
 
 def fichier_demande(chemin):
@@ -493,6 +617,12 @@ class PageHandler(BaseHTTPRequestHandler):
             return
         if not self._auth():
             return
+        if chemin == "/api/supprimer":
+            if not self._origine_api():
+                self._erreur(403, "Origine refusée.", "origine_refusee")
+                return
+            self._json(200, {"disponible": True, "jeton": self.server.jeton})
+            return
         if chemin == "/api/bobine":
             if not self._origine_api():
                 self._erreur(403, "Ouvre Bobine depuis son adresse habituelle.", "origine_refusee")
@@ -610,7 +740,7 @@ class PageHandler(BaseHTTPRequestHandler):
             return
         if not self._auth():
             return
-        if self.path not in ("/api/demander", "/api/profil"):
+        if self.path not in ("/api/demander", "/api/profil", "/api/supprimer"):
             self._erreur(404, "Cette action n'existe pas.", "introuvable")
             return
         jeton = self._unique("X-Bobine-Token") or ""
@@ -618,7 +748,7 @@ class PageHandler(BaseHTTPRequestHandler):
                 or not hmac.compare_digest(jeton.encode("utf-8"), self.server.jeton.encode("utf-8"))):
             self._erreur(403, "Recharge la page Bobine avant de réessayer.", "origine_refusee")
             return
-        if not self.server.demander_active():
+        if self.path != "/api/supprimer" and not self.server.demander_active():
             self._erreur(503, DESACTIVE, "demander_desactive")
             return
         if not self.server.admettre_api():
@@ -636,6 +766,9 @@ class PageHandler(BaseHTTPRequestHandler):
             self._erreur(411, "La demande est incomplète.", "longueur_absente")
             return
         taille = int(longueur)
+        if self.path == "/api/supprimer":
+            self._post_supprimer(taille)
+            return
         if self.path == "/api/profil":
             self._post_profil(taille)
             return
@@ -710,6 +843,37 @@ class PageHandler(BaseHTTPRequestHandler):
             if verrou_fichier is not None:
                 os.close(verrou_fichier)
             self.server.occupe.release()
+
+
+    def _post_supprimer(self, taille):
+        try:
+            if not 1 <= taille <= MAX_CORPS_PROFIL:
+                raise ValueError()
+            brut = self.rfile.read(taille)
+            donnees = json.loads(brut.decode("utf-8"))
+            if (len(brut) != taille or not isinstance(donnees, dict) or set(donnees) != {"id"}
+                    or not isinstance(donnees["id"], str) or not demander.MOTIF_ID.fullmatch(donnees["id"])):
+                raise ValueError()
+        except socket.timeout:
+            self._erreur(408, "La demande a pris trop de temps.", "delai_depasse")
+            return
+        except (ValueError, UnicodeError, RecursionError):
+            self._erreur(400, "Identifiant de fiche invalide.", "fiche_invalide")
+            return
+        finally:
+            self._entree_finie()
+        try:
+            page = supprimer_fiche(self.server.vault, donnees["id"])
+        except ErreurProfil as erreur:
+            self._erreur(erreur.statut, erreur.message, erreur.code)
+            return
+        except BlockingIOError:
+            self._erreur(409, "Une suppression est déjà en cours.", "occupe")
+            return
+        except (OSError, ValueError, RecursionError):
+            self._erreur(503, "La fiche ne peut pas être supprimée pour le moment.", "indisponible")
+            return
+        self._json(200, {"supprime": True, "id": donnees["id"], "page_actualisee": page})
 
 
 def _post_profil_methode(self, taille):

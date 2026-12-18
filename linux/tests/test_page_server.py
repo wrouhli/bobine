@@ -702,6 +702,61 @@ class ServeurProfil(unittest.TestCase):
         self.assertIn("Résumé.", (self.vault / "vault.html").read_text(encoding="utf-8"))
 
 
+class ServeurSuppression(ServeurProfil):
+    def test_suppression_complete(self):
+        import json
+        (self.vault / "config.env").write_text("DEMANDER=non\nCARTE=non\n")
+        raw = self.vault / "raw"
+        raw.mkdir()
+        memos = self.vault / "memos"
+        memos.mkdir()
+        bloc = "### Vidéo\n- lien : https://youtu.be/abc\n- contenu : Résumé.\n"
+        autre = "### Autre\n- lien : https://youtu.be/xyz\n"
+        index = self.vault / "index.md"
+        index.write_text("# Bibliothèque\n" + bloc + autre)
+        fiche = raw / "yt_abc.md"
+        fiche.write_text("---\nsource: https://youtu.be/abc\n---\n# Vidéo\n")
+        (memos / "yt_abc.json").write_text("{}")
+        journal = self.vault / "journal.json"
+        journal.write_text(json.dumps({"abc": {"fiche": fiche.name}, "xyz": {"fiche": "yt_xyz.md"}}))
+        statut, etat = self.requete("GET", "/api/supprimer", headers=self.entetes())
+        self.assertEqual(statut, 200)
+        self.assertEqual(etat["jeton"], self.srv.jeton)
+        def post(identifiant, headers=None):
+            return self.requete("POST", "/api/supprimer", json.dumps({"id": identifiant}),
+                                self.entetes() if headers is None else headers)
+        self.assertEqual(post("../abc")[0], 400)
+        self.assertEqual(post("f-inconnu")[0], 404)
+        self.assertEqual(post("f-yt_abc", self.entetes(Origin="https://autre.example"))[0], 403)
+        self.assertEqual(post("f-yt_abc", self.entetes(**{"X-Bobine-Token": "faux"}))[0], 403)
+        sans = self.entetes()
+        del sans["X-Bobine-Token"]
+        self.assertEqual(post("f-yt_abc", sans)[0], 403)
+        self.srv.mot_de_passe = "test"
+        self.assertEqual(post("f-yt_abc")[0], 401)
+        self.srv.mot_de_passe = ""
+        self.assertEqual(post("f-yt_abc"), (200, {"supprime": True, "id": "f-yt_abc", "page_actualisee": True}))
+        self.assertEqual(index.read_text(), "# Bibliothèque\n" + autre)
+        self.assertFalse(fiche.exists())
+        self.assertFalse((memos / "yt_abc.json").exists())
+        self.assertEqual(json.loads(journal.read_text()), {"xyz": {"fiche": "yt_xyz.md"}})
+        corbeille = next((self.vault / "corbeille").iterdir())
+        self.assertEqual((corbeille / "index.md.bloc").read_text(), bloc)
+        self.assertEqual((corbeille / "index.md.avant").read_text(), "# Bibliothèque\n" + bloc + autre)
+        self.assertTrue((corbeille / "journal.json.avant").is_file())
+        self.assertTrue((corbeille / fiche.name).is_file())
+        self.assertTrue((corbeille / "yt_abc.json").is_file())
+        self.regen.assert_called_once_with(self.vault)
+
+    def test_suppression_refusee_pendant_le_releve(self):
+        import json
+        (self.vault / ".watch.lock").mkdir()
+        statut, etat = self.requete("POST", "/api/supprimer", json.dumps({"id": "f-yt_abc"}),
+                                    self.entetes())
+        self.assertEqual(statut, 409, etat)
+        self.assertEqual(etat["code"], "occupe")
+
+
 class ReglageDemander(unittest.TestCase):
     """DEMANDER=non : page lisible, ni chat ni profil éditable, sans redémarrage."""
 

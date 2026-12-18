@@ -58,6 +58,8 @@ Tu partages une vidéo depuis ton iPhone. Quelques minutes plus tard, Bobine l'a
 
 ![Une fiche : résumé, à retenir, pour toi](assets/capture-fiche.png)
 
+Sur la page servie, **Supprimer la fiche** déplace la fiche dans la corbeille du vault (`corbeille/`) après confirmation.
+
 **Sur ton iPhone aussi.** La même page dans ta poche, via iCloud sur Mac ou l'adresse de ton serveur sous Linux :
 
 ![Bobine sur iPhone : la bibliothèque et une fiche](assets/capture-iphone.png)

@@ -58,6 +58,8 @@ You share a video from your iPhone. A few minutes later, Bobine has downloaded i
 
 ![A video page: summary, key takeaways, For you](assets/capture-fiche.png)
 
+On the served page, **Supprimer la fiche** moves a card to the vault trash folder (`corbeille/`) after confirmation.
+
 **On your iPhone too**: the same page in your pocket, through iCloud on the Mac or your server's address on Linux:
 
 ![Bobine on an iPhone: the library and a video page](assets/capture-iphone.png)
