@@ -320,6 +320,7 @@ TEMPLATE_LISTE = r"""<!DOCTYPE html>
      alignement centré, et empilement propre sur écran étroit. */
   .actions-fiche{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
   .actions-fiche .btn{margin-top:0}
+  .telecharger-fiche{font-family:inherit;color:inherit;cursor:pointer}
   .niveaux{display:none;background:var(--surface);border-radius:999px;padding:4px;margin-top:28px}
   .js .niveaux{display:flex;width:fit-content}
   .niveau{padding:8px 18px;border-radius:999px;border:0;background:transparent;font-weight:500;font-size:15px;color:var(--encre-2);cursor:pointer}
@@ -613,6 +614,78 @@ __PROFIL__
     else { window.scrollTo(0, position); }
   });
   cartes.forEach(function(c){ c.addEventListener("click", function(){ position = window.scrollY; }); });
+})();
+
+/* ---- Export Markdown : le DOM de la fiche est la source du texte ---- */
+(function(){
+  function nomMarkdown(id, titre){
+    var slug = titre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60).replace(/-$/, "");
+    return id.replace(/^f-/, "") + (slug ? "_" + slug : "") + ".md";
+  }
+
+  function markdownFiche(fiche){
+    function texte(selecteur){
+      var el = fiche.querySelector(selecteur);
+      return el ? el.textContent.trim() : "";
+    }
+    function liste(selecteur, numerote){
+      return Array.from(fiche.querySelectorAll(selecteur))
+        .map(function(el){ return el.textContent.trim(); }).filter(Boolean)
+        .map(function(t, i){ return (numerote ? (i+1) + ". " : "- ") + t; }).join("\n");
+    }
+    var blocs = ["# " + texte("h1")];
+    var meta = [["Plateforme", fiche.dataset.plateforme], ["Auteur", fiche.dataset.auteur],
+      ["Date", fiche.dataset.date], ["Durée", fiche.dataset.duree],
+      ["Lien source", ""]];
+    var source = fiche.querySelector(".actions-fiche a[target]");
+    meta[4][1] = source ? source.getAttribute("href") : "";
+    var lignes = meta.filter(function(m){ return m[1]; })
+      .map(function(m){ return "- " + m[0] + " : " + m[1]; });
+    if (lignes.length) blocs.push(lignes.join("\n"));
+    function section(titre, corps){
+      if (corps.trim()) blocs.push("## " + titre + "\n\n" + corps);
+    }
+    var attente = fiche.querySelector(".resume-attente");
+    section("En bref", attente ? texte(".resume-attente strong") + "\n\n" +
+      attente.textContent.slice(attente.querySelector("strong").textContent.length).trim() :
+      texte('[data-niveau="bref"].section-niveau .lecture p'));
+    section("À retenir", liste(".retenir li span:last-child", true));
+    section("Pour toi", texte(".pourtoi p, .pourtoi-attente p, .encadre.platine p"));
+    var memo = Array.from(fiche.querySelectorAll(".lecture.memo > *")).map(function(el){
+      if (el.tagName === "H3") return "### " + el.textContent.trim();
+      if (el.tagName === "UL" || el.tagName === "OL") {
+        return Array.from(el.children).map(function(li, i){
+          return (el.tagName === "OL" ? (i+1) + ". " : "- ") + li.textContent.trim();
+        }).join("\n");
+      }
+      return el.textContent.trim();
+    }).filter(Boolean);
+    section("Mémo", memo.join("\n\n"));
+    section("Description", texte(".description p"));
+    section("Transcription", Array.from(fiche.querySelectorAll(".transcript p"))
+      .map(function(p){ return p.textContent; }).join("\n\n") || "Pas de transcription");
+    section("Thèmes", liste(".themes-fiche .pastille", false));
+    section("Dans ta bibliothèque", Array.from(fiche.querySelectorAll("a.lie")).map(function(a){
+      return "- " + a.querySelector("strong").textContent + " (" + a.getAttribute("href").replace(/^#f-/, "") + ")";
+    }).join("\n"));
+    return blocs.join("\n\n").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "\n";
+  }
+
+  document.querySelectorAll(".telecharger-fiche").forEach(function(bouton){
+    bouton.hidden = false;
+    bouton.addEventListener("click", function(){
+      var fiche = bouton.closest(".fiche");
+      var url = URL.createObjectURL(new Blob([markdownFiche(fiche)], {type: "text/markdown;charset=utf-8"}));
+      var lien = document.createElement("a");
+      lien.href = url;
+      lien.download = nomMarkdown(fiche.id, fiche.querySelector("h1").textContent);
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    });
+  });
 })();
 
 /* ---- Demander : état privé à l'onglet, aucune persistance ---- */
@@ -1705,7 +1778,8 @@ def preparer_entrees(entrees, vault):
     for e in entrees:
         e["lien"] = lien_sur(e["lien"])
         brute = brutes.get(normaliser_lien(e["lien"]), {}) if e["lien"] else {}
-        e["date"] = brute.get("traite_le", "")
+        e["horodatage"] = brute.get("traite_le", "")
+        e["date"] = e["horodatage"][:10]
         e["plateforme"] = plateforme_de(e["lien"] or brute.get("source", ""))
         e["date_fr"] = formater_date(e["date"])   # pour l'aperçu de la Carte
         e["duree"] = duree_lisible(brute.get("duree_s"))
@@ -2024,7 +2098,7 @@ def rendre_fiche(e, par_id, profil=""):
     a_transcript = bool(paras)
 
     if attente:
-        bref = ('<div class="encadre"><strong>Résumé à venir</strong>'
+        bref = ('<div class="encadre resume-attente"><strong>Résumé à venir</strong>'
                 "Ta vidéo est bien enregistrée. Bobine prépare son résumé et réessaiera automatiquement si besoin."
                 + (' En attendant, tu peux lire la <a href="#' + id_ + '" data-vers="transcript">transcription complète</a>.'
                    if a_transcript else "")
@@ -2078,8 +2152,14 @@ def rendre_fiche(e, par_id, profil=""):
                        + "".join('<a class="pastille" href="#bibliotheque" data-filtre="'
                                  + html.escape(t, quote=True) + '">' + html.escape(t) + "</a>" for t in themes)
                        + "</div></div>")
+    meta_export = "".join(' data-' + cle + '="' + html.escape(valeur, quote=True) + '"'
+                          for cle, valeur in (
+                              ("plateforme", LIBELLES_PLATEFORMES.get(e.get("plateforme", ""), "")),
+                              ("auteur", e.get("auteur") or ""),
+                              ("date", e.get("horodatage") or e.get("date") or ""),
+                              ("duree", e.get("duree") or "")))
     return (
-        '<article class="fiche" id="' + id_ + '" aria-labelledby="t-' + id_ + '">'
+        '<article class="fiche" id="' + id_ + '" aria-labelledby="t-' + id_ + '"' + meta_export + '>'
         + '<a class="retour" href="#bibliotheque">' + ICONE_RETOUR + "Bibliothèque</a>"
         + '<div class="fiche-grille"><div>'
         + '<h1 id="t-' + id_ + '">' + html.escape(e["titre"]) + "</h1>"
@@ -2087,6 +2167,7 @@ def rendre_fiche(e, par_id, profil=""):
         + '<div class="actions-fiche">' + bouton
         + '<a class="btn demander-acces" href="#demander" data-demander-fiche="'
         + html.escape(id_, quote=True) + '" hidden>Poser une question sur cette vidéo</a>'
+        + '<button type="button" class="btn telecharger-fiche" hidden>Télécharger la fiche</button>'
         + "</div>"
         + niveaux
         + '<section class="section-niveau" data-niveau="bref"><h2 class="titre-niveau">En bref</h2>' + bref + "</section>"
