@@ -314,6 +314,21 @@ class Fiche(unittest.TestCase):
         self.assertIn("source: https://www.youtube.com/watch?v=dQw4w9WgXcQ\n", entete)
         self.assertIn("# Titre --- source: x\n", texte)
 
+    def test_horodatage_et_compteur(self):
+        from datetime import datetime
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = Path(dossier)
+            raw = racine / "raw"
+            raw.mkdir()
+            ingest.ecrire_fiche(raw, "yt_x", "https://youtu.be/dQw4w9WgXcQ",
+                                {"title": "Titre"}, "texte", "video", "local")
+            ligne = next(l for l in (raw / "yt_x.md").read_text().splitlines()
+                         if l.startswith("traite_le: "))
+            date = datetime.fromisoformat(ligne.split(": ", 1)[1])
+            self.assertIsNotNone(date.tzinfo)
+            (raw / "ancien.md").write_text("traite_le: " + date.date().isoformat())
+            self.assertEqual(ingest.compter_essais(racine, date.date().isoformat()), 2)
+
     def test_nettoyer_temporaires(self):
         with tempfile.TemporaryDirectory() as dossier:
             d = Path(dossier)
