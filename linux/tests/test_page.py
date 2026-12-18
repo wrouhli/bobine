@@ -160,14 +160,25 @@ class Chronologie(unittest.TestCase):
             page = generer(racine)
         cartes, suite = page.split('<nav class="timeline"', 1)
         timeline = suite.split("</nav>", 1)[0]
-        ordre = ["f-insta_avis01", "f-insta_musique", "f-yt_relance01"]
+        ordre = ["f-yt_relance01", "f-insta_musique", "f-insta_avis01"]
         for fragment in (cartes, timeline):
             positions = [fragment.index('href="#' + nom + '"') for nom in ordre]
             self.assertEqual(positions, sorted(positions))
         self.assertEqual(timeline.count('class="timeline-jour"'), 2)
         self.assertIn("Aujourd&#x27;hui", timeline)
+        self.assertLess(timeline.index("Aujourd&#x27;hui"), timeline.index("href=\"#f-insta_attente\""))
+        self.assertLess(cartes.index(">Décembre 2026<"), cartes.index(">Octobre 2026<"))
         self.assertIn("19:15", cartes)
         self.assertIn("data-horodatage=", cartes)
+
+    def test_tri_recent_d_abord_et_date_inconnue_en_fin(self):
+        entrees = [
+            {"horodatage": "2026-12-18T10:00:00+00:00", "fichier": "a", "lien": "", "titre": "A"},
+            {"horodatage": "", "fichier": "b", "lien": "", "titre": "B"},
+            {"horodatage": "2026-12-18T18:00:00+00:00", "fichier": "c", "lien": "", "titre": "C"},
+        ]
+        ordre = [e["titre"] for e in generate_page.trier_chronologique(entrees)]
+        self.assertEqual(ordre, ["C", "A", "B"])
 
     @unittest.skipUnless(shutil.which("node"), "Node facultatif")
     def test_synchro_filtres(self):

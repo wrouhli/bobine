@@ -1820,9 +1820,15 @@ def cle_chronologique(e):
     return (e["horodatage"], e.get("fichier", ""), e["lien"], e["titre"])
 
 
+def trier_chronologique(entrees):
+    """Trie les entrées : les plus récentes d'abord (dates inconnues en fin)."""
+    entrees.sort(key=cle_chronologique, reverse=True)
+    return entrees
+
+
 def preparer_entrees(entrees, vault):
     """Complète chaque entrée avec sa fiche brute (date, durée, description,
-    transcription), puis trie : anciennes d'abord."""
+    transcription), puis trie : les plus récentes d'abord."""
     brutes = fiches_brutes(vault)
     for e in entrees:
         e["lien"] = lien_sur(e["lien"])
@@ -1835,8 +1841,7 @@ def preparer_entrees(entrees, vault):
         e["transcription"] = brute.get("transcription", "")
         e["fichier"] = brute.get("fichier", "")
         e["memo"] = lire_memo(vault, e["fichier"]) if e["fichier"] else None
-    entrees.sort(key=cle_chronologique)
-    return entrees
+    return trier_chronologique(entrees)
 
 
 THEMES_CACHES = {"(en attente)"}      # thème technique des entrées « résumé en attente »
@@ -2082,7 +2087,7 @@ def rendre_carte(e):
 
 
 def rendre_liste(entrees):
-    """Les cartes dans la grille, précédées d'un séparateur de mois (anciennes d'abord)."""
+    """Les cartes dans la grille, précédées d'un séparateur de mois (plus récentes d'abord)."""
     if not entrees:
         return ('<p class="vide">Aucune vidéo pour l\'instant. '
                 "Partage une vidéo depuis ton téléphone : elle apparaîtra ici.</p>")
@@ -2098,6 +2103,7 @@ def rendre_liste(entrees):
 
 
 def rendre_timeline(entrees):
+    """Frise chronologique : jour et repères les plus récents en tête, comme la liste."""
     if not entrees:
         return ""
     aujourd_hui = datetime.now(CASABLANCA).date()
@@ -2370,7 +2376,7 @@ def main():
 
     profil = lire_profil(vault)
     entrees = lire_index(vault / "index.md")
-    entrees = preparer_entrees(entrees, vault)   # dates (via raw/), plateforme, tri anciennes d'abord
+    entrees = preparer_entrees(entrees, vault)   # dates (via raw/), plateforme, tri plus récentes d'abord
     entrees = canonicaliser_themes(entrees)      # fusionne « SEO »/« seo », dédoublonne
     entrees = attribuer_ids(entrees)             # ancre de la fiche complète (« #f-… »)
     entrees = calculer_lies(entrees)             # « Dans ta bibliothèque »
