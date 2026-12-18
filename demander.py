@@ -404,7 +404,8 @@ def _cle_video(entree):
     lien = generate_page.normaliser_lien(entree["lien"])
     hote = urllib.parse.urlsplit(lien).hostname or ""
     if any(hote == d or hote.endswith("." + d)
-           for d in ("youtube.com", "youtu.be", "instagram.com", "tiktok.com")):
+           for d in ("youtube.com", "youtu.be", "instagram.com", "tiktok.com",
+                     "facebook.com", "fb.watch")):
         return ("video", generate_page.identifiant(lien))
     return ("lien", lien) if lien else ("fiche", entree["id"])
 

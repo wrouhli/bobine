@@ -180,7 +180,10 @@ Copie la nouvelle version sur le serveur (`scp -r linux/ mon-serveur:~/bobine-no
 - **Cookies Instagram** : en cas d'échec de téléchargement, exporte un
   `cookies.txt` (extension « Get cookies.txt LOCALLY ») depuis ton navigateur
   de bureau, copie-le sur le serveur, et pointe `COOKIES=` dessus dans
-  `config.env`. YouTube fonctionne sans cookies.
+  `config.env`. YouTube fonctionne sans cookies. Facebook : les vidéos publiques
+  (liens `facebook.com`, Reels, `fb.watch`) passent sans cookies ; les groupes
+  privés et certains Reels demandent le même `cookies.txt`, avec une session
+  Facebook connectée.
 - **Transcription lente ?** C'est normal sur un petit serveur : chaque vidéo
   passe par Whisper (modèle « small »), de quelques dizaines de secondes à
   quelques minutes selon la machine. Les plafonds (15 vidéos par passage,

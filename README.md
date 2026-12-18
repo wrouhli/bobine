@@ -164,7 +164,7 @@ On your iPhone, in the **Shortcuts** app:
 5. ⓘ → enable **"Show in Share Sheet"**, type: URLs only;
 6. name it **"Send to Bobine"**.
 
-Usage: in Instagram/TikTok/YouTube → **Share → Send to Bobine**. That's it.
+Usage: in Instagram/TikTok/YouTube/Facebook → **Share → Send to Bobine**. That's it.
 
 ### Ask Bobine from the page
 
@@ -352,7 +352,7 @@ Everything runs fine: each card is still created with its transcription and desc
 It is not a replacement: Bobine **builds** your library. The cards are plain Markdown files (`raw/`), which you can open with any tool, including Obsidian.
 
 **Which apps does it work with?**
-Instagram (Reels), TikTok and YouTube links, shared from your iPhone or pasted anywhere.
+Instagram (Reels), TikTok, YouTube and Facebook links (videos, Reels, `fb.watch` short links), shared from your iPhone or pasted anywhere. Public Facebook videos work without cookies; private groups and some Reels need a logged-in session (`COOKIES=`).
 
 ## Contributing
 

@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -91,6 +92,28 @@ class Identifiants(unittest.TestCase):
         self.assertEqual(
             ingest.identifiant("https://www.tiktok.com/@chef/video/7123456789012"),
             "tiktok_7123456789012")
+
+    def test_facebook_watch_reel_et_videos(self):
+        for lien, attendu in (
+                ("https://www.facebook.com/watch/?v=10153231379946729&ref=sharing", "fb_10153231379946729"),
+                ("https://m.facebook.com/reel/123456789/?mibextid=abc", "fb_123456789"),
+                ("https://web.facebook.com/unepage/videos/987654321/?rdid=x", "fb_987654321"),
+                ("https://fb.watch/abCd_12/?mibextid=1", "fb_abCd_12")):
+            with self.subTest(lien=lien):
+                self.assertEqual(ingest.identifiant(lien), attendu)
+
+    def test_facebook_repli_stable(self):
+        nom = ingest.identifiant("https://www.facebook.com/une.page/posts/...")
+        self.assertRegex(nom, r"^fb_[A-Za-z0-9_-]+$")
+        self.assertEqual(nom, ingest.identifiant("https://www.facebook.com/une.page/posts/..."))
+
+    def test_nom_plateforme(self):
+        for lien, attendu in (("https://www.facebook.com/watch/?v=1", "Facebook"),
+                              ("https://fb.watch/abc/", "Facebook"),
+                              ("https://youtu.be/abcdef12", "YouTube"),
+                              ("https://www.tiktok.com/@u/video/1", "TikTok"),
+                              ("https://www.instagram.com/reel/ABC/", "Instagram")):
+            self.assertEqual(ingest.nom_plateforme(lien), attendu)
 
     def test_nom_jamais_dangereux(self):
         # Un nom de fichier ne doit contenir que [A-Za-z0-9_-] : jamais de
@@ -180,6 +203,47 @@ class LienCanonique(unittest.TestCase):
         self.assertEqual(
             ingest.lien_canonique("https://www.tiktok.com/@u/video/7300000000000000001?_r=1"),
             "https://www.tiktok.com/@u/video/7300000000000000001")
+
+    def test_facebook_toutes_les_formes(self):
+        for lien, attendu in (
+                ("https://www.facebook.com/watch/?v=10153231379946729&ref=sharing",
+                 "https://www.facebook.com/watch?v=10153231379946729"),
+                ("https://m.facebook.com/watch?v=10153231379946729&mibextid=x",
+                 "https://www.facebook.com/watch?v=10153231379946729"),
+                ("https://www.facebook.com/video.php?v=555", "https://www.facebook.com/watch?v=555"),
+                ("https://m.facebook.com/reel/123456789/?mibextid=abc",
+                 "https://www.facebook.com/reel/123456789"),
+                ("https://web.facebook.com/unepage/videos/987654321/?rdid=x#haut",
+                 "https://www.facebook.com/unepage/videos/987654321"),
+                ("https://fb.watch/abCd_12/?mibextid=1", "https://fb.watch/abCd_12")):
+            with self.subTest(lien=lien):
+                self.assertEqual(ingest.lien_canonique(lien), attendu)
+
+    def test_extraire_liens_facebook(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            fichier = Path(dossier) / "liens.txt"
+            fichier.write_text(
+                "https://www.facebook.com/watch/?v=10153231379946729&ref=a\n"
+                "https://web.facebook.com/watch/?v=10153231379946729&mibextid=b\n"
+                "https://fb.watch/abCd_12/\n"
+                "https://m.facebook.com/reel/123456789/\n",
+                encoding="utf-8")
+            liens = ingest.extraire_liens(fichier)
+            self.assertEqual(len(liens), 3)
+            self.assertIn("https://fb.watch/abCd_12/", liens)
+
+    def test_telechargement_prend_le_repli_best(self):
+        # Facebook n'a pas de piste audio seule : « bestaudio » seul échouerait.
+        with tempfile.TemporaryDirectory() as dossier:
+            with mock.patch.object(ingest.subprocess, "run") as lancement:
+                ingest.telecharger_media("https://www.facebook.com/watch?v=1", Path(dossier), "fb_1", "")
+        commande = lancement.call_args[0][0]
+        self.assertEqual(commande[commande.index("-f") + 1], "bestaudio/best")
+
+    def test_cookies_envoyes_a_facebook_pas_a_youtube(self):
+        self.assertEqual(ingest.options_cookies("firefox", "https://www.facebook.com/watch?v=1"),
+                         ["--cookies-from-browser", "firefox"])
+        self.assertEqual(ingest.options_cookies("firefox", "https://youtu.be/abcdef12"), [])
 
     def test_vide(self):
         self.assertEqual(ingest.lien_canonique(""), "")

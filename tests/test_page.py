@@ -219,6 +219,17 @@ class FicheComplete(unittest.TestCase):
         self.assertIn("ap-fiche", carte)
 
 
+class PlateformeFacebook(unittest.TestCase):
+    def test_plateforme_de(self):
+        for lien in ("https://www.facebook.com/watch?v=1", "https://m.facebook.com/reel/2",
+                     "https://fb.watch/abc"):
+            self.assertEqual(generate_page.plateforme_de(lien), "facebook")
+
+    def test_glyphe_et_libelle(self):
+        self.assertIn("<svg", generate_page.glyphe_plateforme("facebook"))
+        self.assertEqual(generate_page.LIBELLES_PLATEFORMES["facebook"], "Facebook")
+
+
 class OutilsFiche(unittest.TestCase):
     def test_paragraphes_avec_ponctuation(self):
         texte = "Un. Deux. Trois. Quatre. Cinq."

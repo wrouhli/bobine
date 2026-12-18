@@ -38,8 +38,31 @@ YTDLP = [sys.executable, "-m", "yt_dlp"]
 GALLERYDL = [sys.executable, "-m", "gallery_dl"]
 
 MOTIF_LIEN = re.compile(
-    r"https?://(?:www\.|vm\.|vt\.|m\.)?(?:tiktok\.com|instagram\.com|youtube\.com|youtu\.be)/[^\s\"'<>,\)\]]+"
+    r"https?://(?:www\.|vm\.|vt\.|m\.|web\.)?"
+    r"(?:tiktok\.com|instagram\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)/[^\s\"'<>,\)\]]+"
 )
+
+# Facebook : facebook.com (www., m., web.…) et les liens courts fb.watch.
+MOTIF_FACEBOOK = re.compile(r"https?://(?:[A-Za-z0-9-]+\.)*(?:facebook\.com|fb\.watch)(?:[/?#]|$)",
+                            re.IGNORECASE)
+
+
+def est_facebook(lien):
+    """Vrai si le lien pointe vers Facebook (facebook.com ou fb.watch)."""
+    return bool(MOTIF_FACEBOOK.match((lien or "").strip()))
+
+
+def id_facebook(lien):
+    """L'identifiant de la vidéo ou du reel Facebook dans un lien, ou ''.
+
+    Formes reconnues : watch/?v=ID, video.php?v=ID, /reel/ID, /videos/ID
+    (avec ou sans nom de page devant), /share/v/ID et /share/r/ID.
+    """
+    trouve = re.search(r"[?&]v=(\d+)", lien or "")
+    if trouve:
+        return trouve.group(1)
+    trouve = re.search(r"/(?:reel|videos|share/v|share/r)/([A-Za-z0-9_-]+)", lien or "")
+    return trouve.group(1) if trouve else ""
 
 
 # ---------------------------------------------------------------- utilitaires
@@ -85,12 +108,18 @@ def lien_canonique(lien):
 
     - YouTube : https://www.youtube.com/watch?v=IDENTIFIANT (watch, youtu.be,
       shorts, embed et live donnent tous la même forme) ;
-    - Instagram et TikTok : le lien sans paramètres ni ancre.
+    - Instagram et TikTok : le lien sans paramètres ni ancre ;
+    - Facebook : https://www.facebook.com/watch?v=IDENTIFIANT pour une vidéo
+      « watch » (watch/?v=, video.php?v=), https://www.facebook.com/reel/ID
+      pour un reel, sinon le lien sans paramètres de suivi (?ref=,
+      ?mibextid=, ?rdid=…) ; un lien court fb.watch garde son code.
     Un lien vide ou inconnu est rendu tel quel (sans espaces autour).
     """
     l = (lien or "").strip()
     if not l:
         return ""
+    if est_facebook(l):
+        return _canonique_facebook(l)
     if "youtube.com" in l or "youtu.be" in l:
         trouve = re.search(
             r"(?:v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{6,})", l
@@ -104,8 +133,21 @@ def lien_canonique(lien):
     return l
 
 
+def _canonique_facebook(lien):
+    """Forme stable d'un lien Facebook (voir lien_canonique)."""
+    if re.match(r"https?://fb\.watch", lien, re.IGNORECASE):
+        code = lien.split("#", 1)[0].split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+        return "https://fb.watch/" + code
+    chemin = lien.split("#", 1)[0].split("?", 1)[0]
+    chemin = re.sub(r"^https?://[^/]+", "", chemin).rstrip("/")
+    identifiant_video = id_facebook(lien)
+    if re.fullmatch(r"/(?:watch|video\.php)", chemin, re.IGNORECASE) and identifiant_video:
+        return "https://www.facebook.com/watch?v=" + identifiant_video
+    return "https://www.facebook.com" + chemin
+
+
 def extraire_liens(chemin):
-    """Récupère toutes les URLs TikTok/Instagram/YouTube d'un fichier, quel que soit
+    """Récupère toutes les URLs TikTok/Instagram/YouTube/Facebook d'un fichier, quel que soit
     son format (txt, csv, json d'export). Les doublons sont supprimés, y compris
     une même vidéo partagée avec des paramètres de suivi différents."""
     texte = Path(chemin).read_text(encoding="utf-8", errors="ignore")
@@ -139,7 +181,9 @@ def une_ligne(texte):
 def options_cookies(cookies, lien=""):
     """--cookies accepte soit un nom de navigateur (firefox, edge...),
     soit le chemin d'un fichier cookies.txt exporte depuis le navigateur.
-    Les liens YouTube sont traités SANS cookies (voir commentaire plus bas)."""
+    Les liens YouTube sont traités SANS cookies (voir commentaire plus bas).
+    Facebook, lui, reçoit les cookies configurés : les vidéos publiques passent
+    sans, mais les groupes privés et certains reels exigent une session."""
     if not cookies:
         return []
     # YouTube : les cookies d'un navigateur mal connecté (ou pas connecté du
@@ -263,7 +307,9 @@ def entree_journal(journal, lien):
 
 
 def nom_plateforme(lien):
-    """« YouTube », « TikTok » ou « Instagram » selon le lien."""
+    """« YouTube », « TikTok », « Facebook » ou « Instagram » selon le lien."""
+    if est_facebook(lien):
+        return "Facebook"
     if "youtube.com" in lien or "youtu.be" in lien:
         return "YouTube"
     if "tiktok" in lien:
@@ -273,6 +319,14 @@ def nom_plateforme(lien):
 
 def identifiant(lien):
     """Un nom de fichier court et sûr, dérivé de l'URL."""
+    # Facebook : l'identifiant est dans la query (watch/?v=...) ou le chemin
+    # (/reel/..., /videos/...) ; un lien court fb.watch garde son code.
+    if est_facebook(lien):
+        court = re.match(r"https?://fb\.watch/([^/?#]+)", lien, re.IGNORECASE)
+        fin = id_facebook(lien) or (court.group(1) if court else "")
+        fin = re.sub(r"[^A-Za-z0-9_-]", "", fin)[:40]
+        repli = hashlib.sha1(lien.encode("utf-8")).hexdigest()[:10]
+        return f"fb_{fin or repli}"
     # YouTube : l'identifiant est dans la query (watch?v=...) ou le chemin
     # (youtu.be/..., /shorts/...). Le dernier segment d'un lien « watch?v= »
     # serait « watch », inutilisable comme nom de fiche.
@@ -316,7 +370,9 @@ def telecharger_media(lien, dossier, nom, cookies):
     base = YTDLP + ["--no-warnings", "--quiet", "--no-playlist"] + options_cookies(cookies, lien)
 
     subprocess.run(
-        base + ["-f", "bestaudio", "-x", "--audio-format", "m4a",
+        # « bestaudio/best » : Facebook n'expose aucune piste audio seule, le
+        # repli « best » prend la vidéo entière dont « -x » extrait le son.
+        base + ["-f", "bestaudio/best", "-x", "--audio-format", "m4a",
                 "-o", str(dossier / f"{nom}.%(ext)s"), "--", lien],
         capture_output=True, timeout=300,
     )

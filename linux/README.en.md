@@ -137,7 +137,7 @@ Copy the new version to the server (`scp -r linux/ my-server:~/bobine-new`), the
 ## Maintenance
 
 - **Update yt-dlp** (Instagram breaks often): `.venv/bin/pip install -U yt-dlp`
-- **Instagram cookies**: if downloads fail, export a `cookies.txt` (extension "Get cookies.txt LOCALLY") from your desktop browser, copy it to the server, and point `COOKIES=` at it in `config.env`. YouTube works without cookies.
+- **Instagram cookies**: if downloads fail, export a `cookies.txt` (extension "Get cookies.txt LOCALLY") from your desktop browser, copy it to the server, and point `COOKIES=` at it in `config.env`. YouTube works without cookies. Facebook: public videos (`facebook.com` links, Reels, `fb.watch`) work without cookies; private groups and some Reels need the same `cookies.txt`, exported from a logged-in Facebook session.
 - **Slow transcription?** That's normal on a small server: every video goes through Whisper (the "small" model), from a few dozen seconds to a few minutes depending on the machine. The ceilings (15 videos per run, 50 per day) smooth the load.
 
 ## Troubleshooting
