@@ -110,6 +110,38 @@ dans l'adresse (`/push/JETON` ou `?token=…`) pour les raccourcis qui ne savent
 pas ajouter d'en-tête ; Bobine le masque dans son propre journal, mais un
 proxy ou un tunnel placé devant peut encore enregistrer les adresses complètes.
 
+## Envoyer depuis un iPhone ou le navigateur d'un ordinateur
+
+**Raccourci iPhone** (app Raccourcis) :
+
+1. **+**, puis l'action **Obtenir le contenu de l'URL** ;
+2. URL : `https://TON-SERVEUR/push/JETON` (ton `INBOX_TOKEN` à la place de
+   `JETON`), méthode **POST** ;
+3. corps : mode **JSON**, une clé au choix dont la valeur est la variable
+   **Entrée du raccourci** ;
+4. ⓘ, puis active **Afficher dans la feuille de partage**, types acceptés : **URL** ;
+5. nomme-le **Envoyer à Bobine**.
+
+Dans Instagram, TikTok ou YouTube : **Partager → Envoyer à Bobine**.
+**Facebook** (app iPhone) ouvre son propre panneau de partage au lieu de la
+feuille iOS : le raccourci n'y apparaît pas, ce n'est pas un défaut de Bobine.
+Deux contournements : **Partager → Plus / Partager vers…** quand l'option est
+proposée, ou **Copier le lien** puis un second raccourci qui lit le
+presse-papiers (duplique « Envoyer à Bobine », ajoute **Obtenir le
+presse-papiers** en premier et remplace l'entrée du raccourci par cette
+variable ; lance-le depuis l'écran d'accueil, le bouton latéral ou Siri).
+Ouvrir la page dans Safari redonne aussi la feuille de partage complète.
+
+**Signet d'ordinateur** : dans le navigateur, crée un signet nommé par exemple
+« Envoyer à Bobine » dont l'adresse est
+
+    javascript:fetch('https://TON-SERVEUR/push/JETON',{method:'POST',mode:'no-cors',body:location.href})
+
+Sur la page d'une vidéo, un clic sur le signet envoie l'adresse courante dans
+`inbox.txt`. Le jeton est celui du raccourci. `mode:'no-cors'` est nécessaire :
+le serveur ne répond pas aux requêtes de précontrôle d'un autre site (OPTIONS),
+qu'un en-tête `Authorization` déclencherait à la place.
+
 ## Consulter la page
 
 `vault.html` (et `graph.html`) vivent dans le dossier du vault. Quelques options :

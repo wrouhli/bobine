@@ -164,7 +164,7 @@ Sur ton iPhone, app **Raccourcis** (« Shortcuts ») :
 5. ⓘ → active « **Show in Share Sheet** », type : URLs uniquement ;
 6. nomme-le « **Send to Bobine** ».
 
-Usage : dans Instagram/TikTok/YouTube/Facebook → **Partager → Send to Bobine**. C'est tout.
+Usage : dans Instagram/TikTok/YouTube → **Partager → Send to Bobine**. C'est tout. L'app Facebook sur iPhone ouvre son propre panneau au lieu de la feuille de partage : cherche **Plus / Partager vers…**, ou ouvre la vidéo dans Safari.
 
 ### Demander à Bobine, depuis la page
 
