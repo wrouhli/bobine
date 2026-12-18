@@ -329,7 +329,7 @@ TEMPLATE_LISTE = r"""<!DOCTYPE html>
      alignement centré, et empilement propre sur écran étroit. */
   .actions-fiche{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
   .actions-fiche .btn{margin-top:0}
-  .telecharger-fiche{font-family:inherit;color:inherit;cursor:pointer}
+  .telecharger-fiche,.supprimer-fiche{font-family:inherit;color:inherit;cursor:pointer}
   .niveaux{display:none;background:var(--surface);border-radius:999px;padding:4px;margin-top:28px}
   .js .niveaux{display:flex;width:fit-content}
   .niveau{padding:8px 18px;border-radius:999px;border:0;background:transparent;font-weight:500;font-size:15px;color:var(--encre-2);cursor:pointer}
@@ -704,6 +704,42 @@ __PROFIL__
       setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
     });
   });
+})();
+
+/* ---- Supprimer une fiche ---- */
+(async function(){
+  "use strict";
+  if (!["http:", "https:"].includes(location.protocol) || !window.fetch) return;
+  try {
+    var rep = await fetch("/api/supprimer", {credentials: "same-origin"});
+    if (!rep.ok) return;
+    var etat = await rep.json();
+    if (!etat.disponible || typeof etat.jeton !== "string" || !etat.jeton) return;
+    document.querySelectorAll(".supprimer-fiche").forEach(function(bouton){
+      bouton.hidden = false;
+      bouton.addEventListener("click", async function(){
+        if (!window.confirm("Supprimer cette fiche ? Elle sera retirée de ta bibliothèque.")) return;
+        bouton.disabled = true;
+        try {
+          var resultat = await fetch("/api/supprimer", {
+            method: "POST", credentials: "same-origin",
+            headers: {"Content-Type": "application/json", "X-Bobine-Token": etat.jeton},
+            body: JSON.stringify({id: bouton.closest(".fiche").id})
+          });
+          var donnees = await resultat.json();
+          if (!resultat.ok || !donnees.supprime) throw new Error(donnees.erreur || "Suppression impossible.");
+          if (!donnees.page_actualisee) window.alert("Fiche déplacée dans la corbeille. La page sera actualisée ultérieurement.");
+          location.hash = "#bibliotheque";
+          location.reload();
+        } catch (erreur) {
+          window.alert(erreur.message || "Suppression impossible.");
+          bouton.disabled = false;
+        }
+      });
+    });
+  } catch (erreur) {
+    // La capacité n'est pas disponible.
+  }
 })();
 
 /* ---- Demander : état privé à l'onglet, aucune persistance ---- */
@@ -2255,6 +2291,7 @@ def rendre_fiche(e, par_id, profil=""):
         + '<a class="btn demander-acces" href="#demander" data-demander-fiche="'
         + html.escape(id_, quote=True) + '" hidden>Poser une question sur cette vidéo</a>'
         + '<button type="button" class="btn telecharger-fiche" hidden>Télécharger la fiche</button>'
+        + '<button type="button" class="btn supprimer-fiche" hidden>Supprimer la fiche</button>'
         + "</div>"
         + niveaux
         + '<section class="section-niveau" data-niveau="bref"><h2 class="titre-niveau">En bref</h2>' + bref + "</section>"

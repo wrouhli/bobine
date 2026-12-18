@@ -2,6 +2,8 @@
 
 ## Non publié
 
+- **Fiches** : sur la page servie, « Supprimer la fiche » retire une fiche de la bibliothèque et conserve ses fichiers dans la corbeille.
+
 - **Fiches** : le bouton « Télécharger la fiche » exporte en Markdown le résumé, le mémo, la description, la transcription et les métadonnées, même hors ligne.
 - **Bibliothèque** : du plus récent au plus ancien (liste, séparateurs de mois et frise dans le même sens, « Aujourd'hui » en tête), heure de sauvegarde et frise par jour et vidéo, synchronisée avec les filtres et la recherche. Les anciennes fiches utilisent leur date et l’heure de modification du fichier.
 

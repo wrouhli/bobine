@@ -1070,6 +1070,7 @@ class ExportMarkdown(unittest.TestCase):
             racine = vault_demo(dossier)
             page = generer(racine)
         self.assertEqual(page.count('class="btn telecharger-fiche" hidden'), 4)
+        self.assertEqual(page.count('class="btn supprimer-fiche" hidden>Supprimer la fiche'), 4)
         self.assertRegex(page, r'data-plateforme="YouTube" data-auteur="Testeur" data-date="2026-10-10(?:T\d\d:\d\d)?" data-duree="13 min"')
 
     @unittest.skipUnless(shutil.which("node"), "Node facultatif")
