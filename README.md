@@ -179,7 +179,7 @@ When off, your page stays readable; only chat and in-page profile editing go awa
 
 On Mac, the installer starts a page server reachable only from that Mac. On iPhone, chat is available through your Linux server's protected address. The standalone `vault.html` file and its iCloud copy remain read-only, without unusable chat buttons.
 
-Bobine searches locally, then sends excerpts from at most five cards, your question, short conversation history and optional profile to your AI provider. It does not browse the web. With no relevant match, it replies locally without a provider call. Citations help you check an answer; they do not guarantee every statement is correct.
+Bobine searches locally, then sends excerpts from up to five cards by default, your question, short conversation history and optional profile to your AI provider. It does not browse the web. With no relevant match, it replies locally without a provider call. Citations help you check an answer; they do not guarantee every statement is correct. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
 
 Conversation history lives only in the tab, not on disk. You can also edit your profile from the page, under **Profil**. Saving is free: "For you" blocks are refreshed over the next runs, and outdated ones are hidden right away. The iCloud copy stays read-only.
 

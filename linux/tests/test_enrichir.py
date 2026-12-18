@@ -8,6 +8,7 @@ Lancement (aucune dépendance à installer) :
 """
 
 import os
+import socket
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,70 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import enrichir  # noqa: E402
+
+
+class ConnexionFournisseur(unittest.TestCase):
+    """connecter_fournisseur : IPv4 d'abord, repli sur les autres adresses."""
+
+    def _infos(self):
+        return [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2001:db8::1", 443, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.0.2.1", 443)),
+        ]
+
+    def test_ipv4_essaye_en_premier_et_ipv6_en_repli(self):
+        appels = []
+
+        class FausseSocket:
+            def __init__(self, famille, type_socket, protocole):
+                self.famille = famille
+                self.fermee = False
+
+            def settimeout(self, delai):
+                pass
+
+            def bind(self, adresse):
+                pass
+
+            def connect(self, adresse):
+                appels.append((self.famille, adresse[0]))
+                if self.famille == socket.AF_INET:
+                    raise OSError("IPv4 indisponible")
+
+            def close(self):
+                self.fermee = True
+
+        with mock.patch.object(enrichir.socket, "getaddrinfo", return_value=self._infos()), \
+             mock.patch.object(enrichir.socket, "socket", FausseSocket):
+            resultat = enrichir.connecter_fournisseur(("exemple.test", 443), timeout=5)
+        self.assertEqual(appels, [(socket.AF_INET, "192.0.2.1"),
+                                  (socket.AF_INET6, "2001:db8::1")])
+        self.assertEqual(resultat.famille, socket.AF_INET6)
+
+    def test_ipv4_ok_sans_essayer_ipv6(self):
+        appels = []
+
+        class FausseSocket:
+            def __init__(self, famille, type_socket, protocole):
+                self.famille = famille
+
+            def settimeout(self, delai):
+                pass
+
+            def bind(self, adresse):
+                pass
+
+            def connect(self, adresse):
+                appels.append((self.famille, adresse[0]))
+
+            def close(self):
+                pass
+
+        with mock.patch.object(enrichir.socket, "getaddrinfo", return_value=self._infos()), \
+             mock.patch.object(enrichir.socket, "socket", FausseSocket):
+            resultat = enrichir.connecter_fournisseur(("exemple.test", 443), timeout=5)
+        self.assertEqual(appels, [(socket.AF_INET, "192.0.2.1")])
+        self.assertEqual(resultat.famille, socket.AF_INET)
 
 
 class CodeCourt(unittest.TestCase):
