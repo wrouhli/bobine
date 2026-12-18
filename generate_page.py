@@ -13,7 +13,8 @@ import re
 import shlex
 import sys
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 # Outils partagés avec l'ingestion (même dossier).
@@ -246,6 +247,14 @@ TEMPLATE_LISTE = r"""<!DOCTYPE html>
   .chip .n{opacity:.55;margin-left:3px;font-size:.88em}
   .chip:hover{color:var(--encre)}
   .chip.on{background:var(--actif-fond);border-color:var(--actif-fond);color:var(--actif-encre)}
+  .bibliotheque-corps{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:24px;align-items:start}
+  .timeline{position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto;padding:8px 12px;border-left:1px solid var(--trait)}
+  .timeline-jour{margin-bottom:16px;font-size:13px}
+  .timeline-jour strong{display:block;color:var(--encre-2)}
+  .timeline a{display:block;padding:4px 8px;text-decoration:none;border-left:2px solid var(--trait-fort);margin-left:4px}
+  .timeline a:hover,.timeline a:focus-visible{border-color:var(--ambre);background:var(--surface)}
+  .timeline a span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--encre-2)}
+  @media(max-width:900px){.bibliotheque-corps{display:block}.timeline{display:none}}
   .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-top:8px}
   .mois{grid-column:1/-1;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
     color:var(--encre-3);margin:26px 0 2px}
@@ -426,7 +435,10 @@ TEMPLATE_LISTE = r"""<!DOCTYPE html>
     </label>
     <a class="lien-carte-mobile" href="graph.html">Voir la carte des thèmes</a>
     <div class="chips" id="chips" role="group" aria-label="Filtrer par thème">__CHIPS__</div>
-    <div id="liste" class="grille">__GROUPES__</div>
+    <div class="bibliotheque-corps">
+      <div id="liste" class="grille">__GROUPES__</div>
+      __TIMELINE__
+    </div>
     <p class="vide" id="vide" hidden>Aucune vidéo ne correspond. Essaie un autre mot, ou enlève le filtre.</p>
   </section>
 __FICHES__
@@ -510,6 +522,9 @@ __PROFIL__
   var stats = document.getElementById("stats");
   var vide = document.getElementById("vide");
   var cartes = [].slice.call(document.querySelectorAll(".carte"));
+  var reperes = new Map();
+  document.querySelectorAll(".timeline a").forEach(function(a){ reperes.set(a.dataset.fiche, a); });
+  var joursTimeline = document.querySelectorAll(".timeline-jour");
   var moisBlocs = [].slice.call(document.querySelectorAll(".mois"));
   var chips = [].slice.call(document.querySelectorAll(".chip"));
   var actifs = {};
@@ -532,11 +547,14 @@ __PROFIL__
       var ok = (!nq || texteDe(c).indexOf(nq) !== -1)
             && (nombreActifs() === 0 || themes.some(function(t){ return actifs[t]; }));
       c.hidden = !ok;
+      var repere = reperes.get(c.dataset.fiche);
+      if (repere) { repere.hidden = !ok; }
       if (ok) { vus++; }
       var tt = c.querySelector(".tt"), res = c.querySelector(".res");
       if (tt) { tt.innerHTML = surligner(c.dataset.titre || "", requete); }
       if (res) { res.innerHTML = surligner(c.dataset.contenu || "", requete); }
     });
+    joursTimeline.forEach(function(j){ j.hidden = !j.querySelector("a:not([hidden])"); });
     moisBlocs.forEach(function(m){
       var n = m.nextElementSibling, visible = false;
       while (n && !n.classList.contains("mois")) { if (n.classList.contains("carte") && !n.hidden) { visible = true; break; } n = n.nextElementSibling; }
@@ -1737,7 +1755,7 @@ def libelle_mois(date_iso):
 def formater_date(date_iso):
     """'2026-10-08' → '8 oct. 2026' (vide si la date manque)."""
     try:
-        annee, mois, jour = date_iso.split("-")
+        annee, mois, jour = date_iso[:10].split("-")
         return str(int(jour)) + " " + MOIS_COURTS[int(mois) - 1] + " " + annee
     except (ValueError, IndexError):
         return ""
@@ -1771,15 +1789,45 @@ def canonicaliser_themes(entrees):
     return entrees
 
 
+CASABLANCA = ZoneInfo("Africa/Casablanca")
+
+
+def dater_entree(e, brute):
+    valeur = brute.get("traite_le", "")
+    e["date"] = valeur[:10]
+    e["heure"] = ""
+    e["horodatage"] = ""
+    try:
+        date = datetime.fromisoformat(valeur)
+    except ValueError:
+        return
+    if len(valeur) == 10:
+        if brute.get("mtime") is not None:
+            heure = datetime.fromtimestamp(brute["mtime"], CASABLANCA)
+            date = date.replace(hour=heure.hour, minute=heure.minute, second=heure.second)
+            e["heure"] = date.strftime("%H:%M")
+    else:
+        if date.tzinfo is not None:
+            date = date.astimezone(CASABLANCA)
+        e["heure"] = date.strftime("%H:%M")
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=CASABLANCA)
+    e["date"] = date.date().isoformat()
+    e["horodatage"] = date.astimezone(timezone.utc).isoformat()
+
+
+def cle_chronologique(e):
+    return (e["horodatage"], e.get("fichier", ""), e["lien"], e["titre"])
+
+
 def preparer_entrees(entrees, vault):
     """Complète chaque entrée avec sa fiche brute (date, durée, description,
-    transcription), puis trie : récentes d'abord."""
+    transcription), puis trie : anciennes d'abord."""
     brutes = fiches_brutes(vault)
     for e in entrees:
         e["lien"] = lien_sur(e["lien"])
         brute = brutes.get(normaliser_lien(e["lien"]), {}) if e["lien"] else {}
-        e["horodatage"] = brute.get("traite_le", "")
-        e["date"] = e["horodatage"][:10]
+        dater_entree(e, brute)
         e["plateforme"] = plateforme_de(e["lien"] or brute.get("source", ""))
         e["date_fr"] = formater_date(e["date"])   # pour l'aperçu de la Carte
         e["duree"] = duree_lisible(brute.get("duree_s"))
@@ -1787,7 +1835,7 @@ def preparer_entrees(entrees, vault):
         e["transcription"] = brute.get("transcription", "")
         e["fichier"] = brute.get("fichier", "")
         e["memo"] = lire_memo(vault, e["fichier"]) if e["fichier"] else None
-    entrees.sort(key=lambda e: e["date"] or "", reverse=True)
+    entrees.sort(key=cle_chronologique)
     return entrees
 
 
@@ -1856,6 +1904,10 @@ def fiches_brutes(vault):
         fiche = lire_fiche_brute(chemin)
         if fiche.get("source"):
             fiche["fichier"] = chemin.stem
+            try:
+                fiche["mtime"] = chemin.stat().st_mtime
+            except OSError:
+                pass
             resultat[normaliser_lien(fiche["source"])] = fiche
     return resultat
 
@@ -1937,7 +1989,7 @@ def calculer_lies(entrees, maximum=3):
                 continue
             communs = len(mes_themes & set(themes_visibles(autre)))
             if communs:
-                candidats.append((-communs, autre.get("date") or "", autre))
+                candidats.append((-communs, autre.get("horodatage") or autre.get("date") or "", autre))
         # les plus récentes d'abord, puis (tri stable) le plus de thèmes communs
         candidats.sort(key=lambda c: c[1], reverse=True)
         candidats.sort(key=lambda c: c[0])
@@ -1978,6 +2030,8 @@ def rendre_chips(entrees):
 
 def meta_html(e, complete=False):
     date = formater_date(e.get("date", ""))
+    if date and e.get("heure"):
+        date += " · " + e["heure"]
     morceaux = [glyphe_plateforme(e.get("plateforme", "")) + "<span>" + html.escape(e["auteur"] or "Auteur inconnu") + "</span>"]
     if complete:
         nom = LIBELLES_PLATEFORMES.get(e.get("plateforme", ""))
@@ -2015,6 +2069,7 @@ def rendre_carte(e):
              else '<p class="res">' + html.escape(resume) + "</p>")
     return (
         '<a class="carte" href="#' + e["id"] + '" data-fiche="' + e["id"]
+        + '" data-horodatage="' + html.escape(e.get("horodatage", ""), quote=True)
         + '" data-themes="' + html.escape("|".join(themes_visibles(e)), quote=True)
         + '" data-text="' + html.escape(texte_filtre, quote=True)
         + '" data-titre="' + html.escape(e["titre"], quote=True)
@@ -2027,7 +2082,7 @@ def rendre_carte(e):
 
 
 def rendre_liste(entrees):
-    """Les cartes dans la grille, précédées d'un séparateur de mois (récentes d'abord)."""
+    """Les cartes dans la grille, précédées d'un séparateur de mois (anciennes d'abord)."""
     if not entrees:
         return ('<p class="vide">Aucune vidéo pour l\'instant. '
                 "Partage une vidéo depuis ton téléphone : elle apparaîtra ici.</p>")
@@ -2039,6 +2094,29 @@ def rendre_liste(entrees):
             parties.append('<div class="mois">' + html.escape(mois) + "</div>")
         mois_courant = mois
         parties.append(rendre_carte(e))
+    return "".join(parties)
+
+
+def rendre_timeline(entrees):
+    if not entrees:
+        return ""
+    aujourd_hui = datetime.now(CASABLANCA).date()
+    libelles = {aujourd_hui.isoformat(): "Aujourd'hui",
+                (aujourd_hui - timedelta(days=1)).isoformat(): "Hier"}
+    parties = ['<nav class="timeline" aria-label="Chronologie">']
+    jour = None
+    for e in entrees:
+        if e["date"] != jour:
+            if jour is not None:
+                parties.append("</div>")
+            jour = e["date"]
+            label = libelles.get(jour, formater_date(jour) or "Date inconnue")
+            parties.append('<div class="timeline-jour"><strong>' + html.escape(label) + "</strong>")
+        ancre = html.escape(e["id"], quote=True)
+        parties.append('<a href="#' + ancre + '" data-fiche="' + ancre + '">'
+                       + html.escape(e["heure"] or "Heure inconnue")
+                       + "<span>" + html.escape(e["titre"]) + "</span></a>")
+    parties.append("</div></nav>")
     return "".join(parties)
 
 
@@ -2152,11 +2230,14 @@ def rendre_fiche(e, par_id, profil=""):
                        + "".join('<a class="pastille" href="#bibliotheque" data-filtre="'
                                  + html.escape(t, quote=True) + '">' + html.escape(t) + "</a>" for t in themes)
                        + "</div></div>")
+    date_export = e.get("date") or ""
+    if e.get("heure"):
+        date_export = (date_export + "T" + e["heure"]) if date_export else e["heure"]
     meta_export = "".join(' data-' + cle + '="' + html.escape(valeur, quote=True) + '"'
                           for cle, valeur in (
                               ("plateforme", LIBELLES_PLATEFORMES.get(e.get("plateforme", ""), "")),
                               ("auteur", e.get("auteur") or ""),
-                              ("date", e.get("horodatage") or e.get("date") or ""),
+                              ("date", date_export),
                               ("duree", e.get("duree") or "")))
     return (
         '<article class="fiche" id="' + id_ + '" aria-labelledby="t-' + id_ + '"' + meta_export + '>'
@@ -2289,7 +2370,7 @@ def main():
 
     profil = lire_profil(vault)
     entrees = lire_index(vault / "index.md")
-    entrees = preparer_entrees(entrees, vault)   # dates (via raw/), plateforme, tri récentes d'abord
+    entrees = preparer_entrees(entrees, vault)   # dates (via raw/), plateforme, tri anciennes d'abord
     entrees = canonicaliser_themes(entrees)      # fusionne « SEO »/« seo », dédoublonne
     entrees = attribuer_ids(entrees)             # ancre de la fiche complète (« #f-… »)
     entrees = calculer_lies(entrees)             # « Dans ta bibliothèque »
@@ -2311,6 +2392,7 @@ def main():
     valeurs_liste = {
         "__FAVICON__": favicon(),
         "__GROUPES__": rendre_liste(entrees),
+        "__TIMELINE__": rendre_timeline(entrees),
         "__CHIPS__": rendre_chips(entrees),
         "__STATS__": str(len(entrees)) + " / " + str(len(entrees)),
         "__DATE__": datetime.now().strftime("%d/%m/%Y %H:%M"),

@@ -388,12 +388,15 @@ def _charger_bibliotheque(vault):
             fiche = _brute_locale(lecture.lire(raw, nom, errors="ignore"))
             if fiche.get("source"):
                 fiche["fichier"] = nom[:-3]
+                info = lecture.fichier(raw, nom)
+                if info is not None:
+                    fiche["mtime"] = info.st_mtime
                 brutes[generate_page.normaliser_lien(fiche["source"])] = fiche
         cache_memos = {}
         for entree in entrees:
             entree["lien"] = generate_page.lien_sur(entree["lien"])
             brute = brutes.get(generate_page.normaliser_lien(entree["lien"]), {}) if entree["lien"] else {}
-            entree["date"] = brute.get("traite_le", "")
+            generate_page.dater_entree(entree, brute)
             for champ in ("description", "transcription", "fichier"):
                 entree[champ] = brute.get(champ, "")
             nom = entree["fichier"]
@@ -401,7 +404,7 @@ def _charger_bibliotheque(vault):
                 cache_memos[nom] = _memo_local(lecture.lire(memos, nom + ".json"))
             entree["memo"] = cache_memos.get(nom)
     # Même ordre stable et mêmes ancres que vault.html, AVANT le dédoublonnage.
-    entrees.sort(key=lambda e: e["date"] or "", reverse=True)
+    entrees.sort(key=generate_page.cle_chronologique)
     return generate_page.attribuer_ids(generate_page.canonicaliser_themes(entrees)), profil
 
 
