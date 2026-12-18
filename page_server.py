@@ -221,8 +221,8 @@ def supprimer_fiche(vault, identifiant):
         blocs_octets = [b"### " + m for m in morceaux[1:]]
         if len(blocs_octets) != len(blocs):
             raise ValueError("index invalide")
-        nouveau_index = morceaux[0] + b"".join(b for b, texte in zip(blocs_octets, blocs) if texte not in retires)
-        bloc_retire = b"".join(b for b, texte in zip(blocs_octets, blocs) if texte in retires)
+        nouveau_index = morceaux[0] + b"".join(b for b, texte in zip(blocs_octets, blocs, strict=True) if texte not in retires)
+        bloc_retire = b"".join(b for b, texte in zip(blocs_octets, blocs, strict=True) if texte in retires)
         corbeille = vault / "corbeille"
         corbeille.mkdir(exist_ok=True)
         base = time.strftime("%Y%m%d-%H%M%S") + "-" + nom
