@@ -1052,5 +1052,74 @@ class ProfilJS(unittest.TestCase):
         self.executer("enregistrer")
 
 
+
+class ExportMarkdown(unittest.TestCase):
+    def test_bouton_et_metadonnees(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = vault_demo(dossier)
+            page = generer(racine)
+        self.assertEqual(page.count('class="btn telecharger-fiche" hidden'), 4)
+        self.assertRegex(page, r'data-plateforme="YouTube" data-auteur="Testeur" data-date="2026-10-10(?:T\d\d:\d\d)?" data-duree="13 min"')
+
+    @unittest.skipUnless(shutil.which("node"), "Node facultatif")
+    def test_markdown_et_nom(self):
+        script = generate_page.TEMPLATE_LISTE.split("/* ---- Export Markdown")[1]
+        script = script.split("/* ---- Demander")[0].split("(function(){", 1)[1]
+        fonctions = script.split('  document.querySelectorAll(".telecharger-fiche")')[0]
+        harnais = r"""
+const assert = require("node:assert/strict");
+const el = (textContent, tagName = "P") => ({textContent, tagName});
+const source = {getAttribute: () => "https://example.org/video?a=1&b=2"};
+const simples = {
+  h1: el("Été à Casablanca !"),
+  '.actions-fiche a[target]': source,
+  '[data-niveau="bref"].section-niveau .lecture p': el("Résumé complet."),
+  ".description p": el("Description originale"),
+  ".pourtoi p, .pourtoi-attente p, .encadre.platine p": el("Conseil personnel")
+};
+const listes = {
+  ".retenir li span:last-child": [el("Premier"), el("Second")],
+  ".lecture.memo > *": [el("Idée", "H3"), el("Le mémo")],
+  ".transcript p": [el("Premier paragraphe."), el("Dernier paragraphe.")],
+  ".themes-fiche .pastille": [el("Marketing")]
+};
+const fiche = {
+  dataset: {plateforme:"YouTube", auteur:"Testeur", date:"2026-10-10T12:30", duree:"13 min"},
+  querySelector: s => simples[s] || null,
+  querySelectorAll: s => listes[s] || []
+};
+assert.equal(nomMarkdown("f-yt_abc", "Été à Casablanca !"), "yt_abc_ete-a-casablanca.md");
+assert.equal(nomMarkdown("f-yt_abc", "!"), "yt_abc.md");
+assert.equal(nomMarkdown("f-yt_abc", "a".repeat(100)), "yt_abc_" + "a".repeat(60) + ".md");
+const md = markdownFiche(fiche);
+for (const fragment of ["# Été à Casablanca !", "- Plateforme : YouTube", "- Auteur : Testeur",
+  "- Date : 2026-10-10T12:30", "- Durée : 13 min", "https://example.org/video?a=1&b=2",
+  "## En bref\n\nRésumé complet.", "## À retenir\n\n1. Premier\n2. Second",
+  "## Pour toi\n\nConseil personnel", "## Mémo\n\n### Idée\n\nLe mémo",
+  "## Description\n\nDescription originale",
+  "## Transcription\n\nPremier paragraphe.\n\nDernier paragraphe.", "## Thèmes\n\n- Marketing"]) {
+  assert.ok(md.includes(fragment), fragment);
+}
+assert.ok(!md.includes("Dans ta bibliothèque"));
+listes["a.lie"] = [{querySelector: () => el("Vidéo liée"),
+  getAttribute: () => "#f-yt_autre"}];
+assert.ok(markdownFiche(fiche).includes("## Dans ta bibliothèque\n\n- Vidéo liée (yt_autre)"));
+const attente = el("Résumé à venirTa vidéo est bien enregistrée.");
+attente.querySelector = () => el("Résumé à venir");
+const vide = {dataset:{}, querySelector: s => ({"h1":el("Attente"),
+  ".resume-attente":attente, ".resume-attente strong":el("Résumé à venir")})[s] || null,
+  querySelectorAll: () => []};
+const mdVide = markdownFiche(vide);
+assert.ok(mdVide.includes("## En bref\n\nRésumé à venir\n\nTa vidéo est bien enregistrée."));
+assert.ok(mdVide.includes("## Transcription\n\nPas de transcription"));
+for (const titre of ["À retenir", "Pour toi", "Mémo", "Description", "Thèmes", "Dans ta bibliothèque"])
+  assert.ok(!mdVide.includes("## " + titre));
+console.log(md);
+"""
+        resultat = subprocess.run([shutil.which("node"), "-e", fonctions + harnais],
+                                  capture_output=True, text=True)
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

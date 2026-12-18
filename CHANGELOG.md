@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Fiches** : le bouton « Télécharger la fiche » exporte en Markdown le résumé, le mémo, la description, la transcription et les métadonnées, même hors ligne.
 - **Bibliothèque** : ordre chronologique croissant, heure de sauvegarde et frise par jour et vidéo, synchronisée avec les filtres et la recherche. Les anciennes fiches utilisent leur date et l’heure de modification du fichier.
 
 - **Extension Chromium** : une extension Manifest V3 (`linux/extension/`) envoie la page courante dans `inbox.txt` d'un clic sur une icône de la barre d'outils, au lieu d'un signet à créer et à retrouver. Pour Chrome, Edge et Brave sur ordinateur ; iOS n'accepte pas les extensions Chromium, le raccourci iPhone reste la voie mobile.
