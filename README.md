@@ -164,7 +164,7 @@ On your iPhone, in the **Shortcuts** app:
 5. ⓘ → enable **"Show in Share Sheet"**, type: URLs only;
 6. name it **"Send to Bobine"**.
 
-Usage: in Instagram/TikTok/YouTube/Facebook → **Share → Send to Bobine**. That's it.
+Usage: in Instagram/TikTok/YouTube → **Share → Send to Bobine**. That's it. Facebook's iPhone app opens its own panel instead of the share sheet: look for **More / Share to…**, or open the video in Safari.
 
 ### Ask Bobine from the page
 
