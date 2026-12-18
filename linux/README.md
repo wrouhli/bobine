@@ -110,6 +110,38 @@ dans l'adresse (`/push/JETON` ou `?token=…`) pour les raccourcis qui ne savent
 pas ajouter d'en-tête ; Bobine le masque dans son propre journal, mais un
 proxy ou un tunnel placé devant peut encore enregistrer les adresses complètes.
 
+## Envoyer depuis un iPhone ou le navigateur d'un ordinateur
+
+**Raccourci iPhone** (app Raccourcis) :
+
+1. **+**, puis l'action **Obtenir le contenu de l'URL** ;
+2. URL : `https://TON-SERVEUR/push/JETON` (ton `INBOX_TOKEN` à la place de
+   `JETON`), méthode **POST** ;
+3. corps : mode **JSON**, une clé au choix dont la valeur est la variable
+   **Entrée du raccourci** ;
+4. ⓘ, puis active **Afficher dans la feuille de partage**, types acceptés : **URL** ;
+5. nomme-le **Envoyer à Bobine**.
+
+Dans Instagram, TikTok ou YouTube : **Partager → Envoyer à Bobine**.
+**Facebook** (app iPhone) ouvre son propre panneau de partage au lieu de la
+feuille iOS : le raccourci n'y apparaît pas, ce n'est pas un défaut de Bobine.
+Deux contournements : **Partager → Plus / Partager vers…** quand l'option est
+proposée, ou **Copier le lien** puis un second raccourci qui lit le
+presse-papiers (duplique « Envoyer à Bobine », ajoute **Obtenir le
+presse-papiers** en premier et remplace l'entrée du raccourci par cette
+variable ; lance-le depuis l'écran d'accueil, le bouton latéral ou Siri).
+Ouvrir la page dans Safari redonne aussi la feuille de partage complète.
+
+**Signet d'ordinateur** : dans le navigateur, crée un signet nommé par exemple
+« Envoyer à Bobine » dont l'adresse est
+
+    javascript:fetch('https://TON-SERVEUR/push/JETON',{method:'POST',mode:'no-cors',body:location.href})
+
+Sur la page d'une vidéo, un clic sur le signet envoie l'adresse courante dans
+`inbox.txt`. Le jeton est celui du raccourci. `mode:'no-cors'` est nécessaire :
+le serveur ne répond pas aux requêtes de précontrôle d'un autre site (OPTIONS),
+qu'un en-tête `Authorization` déclencherait à la place.
+
 ## Extension Chromium (Chrome, Edge, Brave)
 
 Pour envoyer une page depuis le navigateur d'un ordinateur en un clic sur une
@@ -191,7 +223,7 @@ rien (ajoute l'option à la ligne ExecStart de ton service).
 
 Demander est un choix : la dernière question de `install-linux.sh` le propose, et tu peux changer d'avis à tout moment avec `./activer-demander.sh` ou `./desactiver-demander.sh` (sans réinstaller). `./ouvrir-ma-page.sh` démarre la page si besoin et affiche son adresse. Désactivé, la page reste lisible (y compris via ton adresse publique) ; seuls le chat et la modification du profil disparaissent. Sans page web publique, `activer-demander.sh` installe une page locale protégée par mot de passe, à ouvrir avec `ssh -L 8786:127.0.0.1:8786`.
 
-Avec ta clé de résumé déjà configurée, ouvre **Demander** à l'adresse habituelle de Bobine. Les réponses s'appuient sur jusqu'à cinq fiches et leurs extraits, avec des liens pour les vérifier. Depuis une fiche, la question reste limitée à cette vidéo. La conversation ne reste que dans l'onglet.
+Avec ta clé de résumé déjà configurée, ouvre **Demander** à l'adresse habituelle de Bobine. Les réponses s'appuient sur jusqu'à cinq fiches par défaut et leurs extraits, avec des liens pour les vérifier. Depuis une fiche, la question reste limitée à cette vidéo. La conversation ne reste que dans l'onglet. Dans `config.env`, règle `DEMANDER_FICHES` entre 5 et 10. Le plafond s’applique dès la prochaine question.
 
 Pour une installation existante, ajoute `PAGE_ORIGIN=https://ton-adresse-bobine` dans `config.env` (origine exacte, sans chemin ni slash final), puis redémarre le service de page après mise à jour et régénération. `activer-page-web.sh` le configure lors d'une nouvelle activation. Le tunnel doit conserver l'en-tête Host public. Garde le mot de passe ou ta protection en amont : l'origine n'est pas une authentification.
 

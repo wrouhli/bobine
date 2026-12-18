@@ -164,7 +164,7 @@ Sur ton iPhone, app **Raccourcis** (« Shortcuts ») :
 5. ⓘ → active « **Show in Share Sheet** », type : URLs uniquement ;
 6. nomme-le « **Send to Bobine** ».
 
-Usage : dans Instagram/TikTok/YouTube/Facebook → **Partager → Send to Bobine**. C'est tout.
+Usage : dans Instagram/TikTok/YouTube → **Partager → Send to Bobine**. C'est tout. L'app Facebook sur iPhone ouvre son propre panneau au lieu de la feuille de partage : cherche **Plus / Partager vers…**, ou ouvre la vidéo dans Safari.
 
 ### Demander à Bobine, depuis la page
 
@@ -179,7 +179,7 @@ Désactivé, ta page reste lisible ; seuls le chat et la modification du profil 
 
 Sur Mac, la page avec Demander ne tourne que sur ce Mac. Sur iPhone, le chat est disponible depuis l'adresse protégée de ton serveur Linux. Le fichier `vault.html` et sa copie iCloud restent en lecture seule : aucun bouton de chat inutilisable.
 
-Bobine cherche localement puis envoie au service d'IA jusqu'à cinq fiches sous forme d'extraits, la question, le court historique et ton profil si tu en as écrit un. Il ne fait aucune recherche sur Internet. Si rien ne correspond, il le dit sans appel au service. Les liens permettent de vérifier la réponse, pas de garantir chaque affirmation.
+Bobine cherche localement puis envoie au service d'IA jusqu'à cinq fiches par défaut sous forme d'extraits, la question, le court historique et ton profil si tu en as écrit un. Il ne fait aucune recherche sur Internet. Si rien ne correspond, il le dit sans appel au service. Les liens permettent de vérifier la réponse, pas de garantir chaque affirmation. Dans `config.env`, règle `DEMANDER_FICHES` entre 5 et 10. Le plafond s’applique dès la prochaine question.
 
 La conversation reste dans l'onglet et n'est pas enregistrée sur disque. Ton profil se modifie aussi depuis la page, dans **Profil**. Enregistrer ne coûte rien : les blocs « Pour toi » se mettent à jour aux prochains passages, et les anciens sont masqués tout de suite. Sur la copie iCloud, le profil reste en lecture.
 

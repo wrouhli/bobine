@@ -27,8 +27,10 @@ import http.client
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -37,6 +39,72 @@ from pathlib import Path
 # écriture atomique, valeurs sur une seule ligne.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ingest import ecrire_atomique, lien_canonique, une_ligne  # noqa: E402
+
+
+_DELAI_PAR_DEFAUT = getattr(socket, "_GLOBAL_DEFAULT_TIMEOUT", object())
+
+
+def connecter_fournisseur(adresse, timeout=_DELAI_PAR_DEFAUT, source_address=None):
+    """Essaie les adresses IPv4 d'abord, avec une échéance commune.
+
+    Un réseau qui annonce IPv6 sans le router ferait expirer tout le délai sur
+    la première adresse et l'appel n'atteindrait jamais IPv4. La vérification
+    TLS, l'hôte SNI et le reste de la connexion ne changent pas.
+    """
+    hote, port = adresse
+    infos = socket.getaddrinfo(hote, port, 0, socket.SOCK_STREAM)
+    infos.sort(key=lambda info: info[0] != socket.AF_INET)
+    fin = None
+    if timeout is not _DELAI_PAR_DEFAUT and timeout is not None:
+        fin = time.monotonic() + timeout
+    derniere = OSError("aucune adresse pour ce service")
+    for famille, type_socket, protocole, _, adresse_reseau in infos:
+        restant = None
+        if fin is not None:
+            restant = fin - time.monotonic()
+            if restant <= 0:
+                break
+        sock = socket.socket(famille, type_socket, protocole)
+        try:
+            if restant is not None:
+                sock.settimeout(restant)
+            elif timeout is not _DELAI_PAR_DEFAUT and timeout is not None:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(adresse_reseau)
+            return sock
+        except OSError as erreur:
+            sock.close()
+            derniere = erreur
+    raise derniere
+
+
+class ConnexionHTTP(http.client.HTTPConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = connecter_fournisseur
+
+
+class ConnexionHTTPS(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = connecter_fournisseur
+
+
+class GestionHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(ConnexionHTTP, req)
+
+
+class GestionHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        contexte = getattr(self, "_context", None)
+        if hasattr(self, "_check_hostname"):
+            return self.do_open(ConnexionHTTPS, req, context=contexte,
+                                check_hostname=getattr(self, "_check_hostname", None))
+        return self.do_open(ConnexionHTTPS, req, context=contexte)
+
 
 # ------------------------------------------------------------------ réglages
 
@@ -545,7 +613,8 @@ def demander_resume(cle, adresse, modele, texte_fiche, consigne=CONSIGNE, messag
             )
             # Requête volontairement synchrone : le script tourne en tâche de
             # fond, une fiche à la fois — et on garde zéro dépendance à installer.
-            with urllib.request.urlopen(requete, timeout=120) as reponse:
+            with urllib.request.build_opener(GestionHTTP(), GestionHTTPS()).open(
+                    requete, timeout=120) as reponse:
                 donnees = json.loads(reponse.read().decode("utf-8"))
             contenu = donnees["choices"][0]["message"]["content"]
             m = re.search(r"\{.*\}", contenu, re.S)

@@ -86,6 +86,35 @@ To use it remotely, expose it properly via your tunnel (Cloudflare Tunnel, Tails
 
 Prefer the `Authorization: Bearer …` header. The server also accepts the token in the address (`/push/TOKEN` or `?token=…`) for shortcuts that cannot set headers; Bobine masks it in its own log, but a proxy or tunnel in front may still record full addresses.
 
+## Sending from an iPhone or a desktop browser
+
+**iPhone shortcut** (Shortcuts app):
+
+1. **+**, then the **Get Contents of URL** action;
+2. URL: `https://YOUR-SERVER/push/TOKEN` (your `INBOX_TOKEN` in place of `TOKEN`), method **POST**;
+3. body: **JSON** mode, one key of your choice whose value is the **Shortcut Input** variable;
+4. ⓘ, then turn on **Show in Share Sheet**, accepted types: **URLs**;
+5. name it **Envoyer à Bobine**.
+
+In Instagram, TikTok or YouTube: **Share → Envoyer à Bobine**.
+**Facebook** (iOS app) opens its own share panel instead of the iOS sheet: the
+shortcut does not show there, which is Facebook's behaviour, not a Bobine bug.
+Two workarounds: **Share → More / Share to…** when offered, or **Copy link**
+then a second shortcut that reads the clipboard (duplicate "Envoyer à Bobine",
+add **Get Clipboard** first and use that variable instead of the shortcut
+input; run it from the Home Screen, the side button or Siri). Opening the page
+in Safari also gives the full iOS share sheet.
+
+**Desktop bookmark**: create a bookmark named for instance "Envoyer à Bobine"
+whose address is
+
+    javascript:fetch('https://YOUR-SERVER/push/TOKEN',{method:'POST',mode:'no-cors',body:location.href})
+
+On a video page, one click on the bookmark sends the current address to
+`inbox.txt`. The token is the one from the shortcut. `mode:'no-cors'` is
+required: the server does not answer cross-site preflight requests (OPTIONS),
+which an `Authorization` header would trigger instead.
+
 ## Chromium extension (Chrome, Edge, Brave)
 
 To send a page from a desktop browser with one click on an icon, instead of
@@ -156,7 +185,7 @@ Protected by Cloudflare Access (or another gatekeeper upstream)? Start the page 
 
 Demander is opt-in: the last question of `install-linux.sh` offers it, and you can change your mind at any time with `./activer-demander.sh` or `./desactiver-demander.sh` (no reinstall). `./ouvrir-ma-page.sh` starts the page if needed and prints its address. When off, the page stays readable (including through your public address); only chat and profile editing go away. Without a public page, `activer-demander.sh` installs a local, password-protected page, reachable with `ssh -L 8786:127.0.0.1:8786`.
 
-With your existing summary API key, open **Demander** at your usual Bobine address. Answers use excerpts from at most five source cards and link back to them. Starting from a card restricts the question to that video. Conversation history lives only in the tab.
+With your existing summary API key, open **Demander** at your usual Bobine address. Answers use excerpts from up to five source cards by default and link back to them. Starting from a card restricts the question to that video. Conversation history lives only in the tab. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
 
 Existing installations: add `PAGE_ORIGIN=https://your-bobine-host` to `config.env` (exact origin, no path or trailing slash), then restart the page service after updating and regenerating the page. New activations through `activer-page-web.sh` set it automatically. Your tunnel must preserve the public Host header. Keep the password or upstream protection: origin checks are not authentication.
 
