@@ -277,8 +277,9 @@ Copie la nouvelle version sur le serveur (`scp -r linux/ mon-serveur:~/bobine-no
   affiche le message du fournisseur (clé refusée, crédit épuisé, modèle retiré :
   mets `API_MODEL=…`). Bobine réessaie à chaque passage et appelle `NOTIF_CMD`
   si ça dure environ une heure.
-- **Résumés en anglais** → ajoute `LANGUE_RESUMES=en` dans `config.env` (les
-  pages et les messages restent en français).
+- **Résumés en anglais** → ajoute `LANGUE_RESUMES=en` dans `config.env` (la
+  langue de l'interface est distincte : `LANGUE_INTERFACE=en` par défaut, `fr` pour
+  le français ; l'installeur pose d'abord la question « Language / Langue [EN] »).
 - **systemd --user indisponible** → utilise la ligne cron ci-dessus.
 - **Installation des dépendances en échec** → `logs/install.log` ; sur les
   petites machines, la compilation de certains paquets peut manquer d'un

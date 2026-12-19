@@ -23,9 +23,9 @@ You share a video from your iPhone. A few minutes later, Bobine has downloaded i
 > 🍎 **Mac + iPhone**: you're in the right place. Download the folder, double-click, done (iCloud, notifications, Crush).
 > 🐧 **Linux / VPS**: the server edition: installer, systemd wake-up, HTTPS page → **[linux/](linux/README.en.md)**
 
-> **🇫🇷 Language:** Bobine speaks French for now: the installer, the pages and the notifications are in French. AI summaries are in French by default; English summaries are available as an optional setting below. *(A fully English onboarding is [on the way](https://github.com/wrouhli/bobine/issues/32).)*
+> **🌍 Language:** the installer and the help page are in English by default (the video page and its notifications are still in French for now). For French, answer `fr` to the installer's first question (`Language / Langue [EN]`) or set `LANGUE_INTERFACE=fr` in `config.env`. AI summaries are written in French by default; English summaries are an optional setting below (`LANGUE_RESUMES`, separate from the interface language).
 
-> **📥 Just downloaded the folder?** Start with **"👉 1. LIS-MOI D'ABORD (installation)"**, a French page that walks you through the install click by click, macOS security questions included. Everything is also detailed in the [Installation](#installation) section.
+> **📥 Just downloaded the folder?** Start with **"👉 1. READ-ME-FIRST (installation)"**, a page that walks you through the install click by click, macOS security questions included. Everything is also detailed in the [Installation](#installation) section.
 
 ---
 
@@ -102,7 +102,7 @@ Share ──────────►  iCloud box ──►  every 15 minutes:
 Installation is **interactive**, guided from start to finish: you choose the **name** of your vault and **where** to install it, you paste your API key if you want summaries (optional), and Bobine does the rest (environment, dependencies, automatic wake-up).
 
 1. **Download** this folder ("Code" → "Download ZIP"), then unzip it (double-click the `.zip`).
-2. Open the downloaded folder and **start with "👉 1. LIS-MOI D'ABORD (installation)"** (a French page): it explains, click by click, the 2-3 macOS security questions (it's normal for macOS to ask, and it's actually healthy).
+2. Open the downloaded folder and **start with "👉 1. READ-ME-FIRST (installation)"** (a French version, "👉 1. LIS-MOI D'ABORD (installation)", is next to it): it explains, click by click, the 2-3 macOS security questions (it's normal for macOS to ask, and it's actually healthy).
 3. **Double-click "👉 2. Installer Bobine.command"** and answer the questions (name, location, optional API key).
 4. If prompted: `brew install ffmpeg`.
 
@@ -145,7 +145,7 @@ Other providers work too, each with its own line:
 | Google Gemini | `GEMINI_API_KEY=…` | `API_MODEL=…` required |
 | Any OpenAI-compatible service | `API_KEY=…` + `API_BASE_URL=…` | `API_MODEL=…` required |
 
-For summaries in English, add `LANGUE_RESUMES=en` to `config.env`. The interface remains in French. DeepSeek's existing default is kept; if your provider stops accepting a model, you can choose another with `API_MODEL=…`.
+For summaries in English, add `LANGUE_RESUMES=en` to `config.env`. The interface language is a separate setting: `LANGUE_INTERFACE=en` (default) or `LANGUE_INTERFACE=fr` in `config.env`. DeepSeek's existing default is kept; if your provider stops accepting a model, you can choose another with `API_MODEL=…`.
 
 </details>
 

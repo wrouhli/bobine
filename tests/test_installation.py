@@ -24,6 +24,23 @@ REFUSAL = (
     "Ce dossier contient déjà des fichiers. "
     "Choisis un dossier vide pour les protéger."
 )
+REFUSAL_EN = (
+    "This folder already contains files. "
+    "Pick an empty folder to protect them."
+)
+
+
+def installer_helpers(text):
+    """Les fonctions et la mise en route d'un installeur, jusqu'à la bannière.
+
+    La première question (langue) n'est pas jouée par les bancs d'essai : ils
+    gardent leurs réponses d'origine et prennent la langue de LANGUE_INTERFACE.
+    Cette question a ses propres tests, sur l'installeur entier.
+    """
+    span = text[text.index("if [ -t 1 ]; then"):
+                text.index("# ------------------------------------------------------------------- bannière")]
+    assert span.count("\nchoisir_langue\n") == 1
+    return span.replace("\nchoisir_langue\n", "\n", 1)
 
 
 def snapshot(root):
@@ -64,6 +81,9 @@ class InstallationSafety(unittest.TestCase):
             CALL_LOG=str(self.calls),
             # Le python3 d'Apple écrirait sinon son cache dans ~/Library/Caches.
             PYTHONDONTWRITEBYTECODE="1",
+            # Les attentes de cette suite sont les textes français : on les garde
+            # en choisissant le français. Le mode anglais a ses propres tests.
+            LANGUE_INTERFACE="fr",
         )
         for command in ("launchctl", "systemctl"):
             stub = self.bin / command
@@ -240,8 +260,7 @@ class InstallationSafety(unittest.TestCase):
     def installer_harness(self, name, config=False):
         """Execute actual selection/copy and (optionally) config shell sections."""
         text = (ROOT / name).read_text(encoding="utf-8")
-        helpers = text[text.index("if [ -t 1 ]; then"):
-                       text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         selection = text.split("# ---------------------------------------------------------------- 3. emplacement\n", 1)[1]
         selection = selection.split("# ------------------------------------------------", 1)[0]
         code = 'set -u\nDEPOT="$1"\nSCRIPT_DIR="$DEPOT"\nNOM_VAULT="Bobine"\n'
@@ -589,12 +608,158 @@ class InstallationSafety(unittest.TestCase):
                 self.assertFalse((target / ".venv").exists())
                 self.assertFalse(self.calls.exists())
 
+    # ------------------------------------------------- langue de l'interface (en / fr)
+    def run_whole_installer_until_python(self, name, answers, language=None):
+        """L'installeur entier, arrêté à l'étape 1 : un faux Python trop ancien.
+
+        Seule la première question et le début du texte sont joués, sans rien
+        installer. Renvoie (code, sortie). `language` fixe LANGUE_INTERFACE
+        dans l'environnement ; None l'enlève (cas d'un premier lancement).
+        """
+        for command in ("python3.13", "python3.12", "python3.11", "python3.10", "python3"):
+            stub = self.bin / command
+            stub.write_text("#!/bin/bash\necho 0.0\n", encoding="utf-8")
+            stub.chmod(0o755)
+        uname = self.bin / "uname"
+        uname.write_text("#!/bin/bash\necho Linux\n", encoding="utf-8")
+        uname.chmod(0o755)
+        env = dict(self.env)
+        env.pop("LANGUE_INTERFACE", None)
+        if language:
+            env["LANGUE_INTERFACE"] = language
+        result = subprocess.run(
+            [shutil.which("bash"), str(ROOT / self.WHOLE[0])],
+            input=answers, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env=env, cwd=self.sandbox, timeout=10,
+        )
+        return result.returncode, result.stdout  # stderr fusionné : l'ordre réel à l'écran
+
+    def test_first_question_is_bilingual_and_english_by_default(self):
+        for name in INSTALLERS:
+            with self.subTest(script=name):
+                self.WHOLE = (name,)
+                for answers in ("\n", "en\n", "EN\n", "english\n", "xx\n", ""):
+                    with self.subTest(answers=answers):
+                        code, output = self.run_whole_installer_until_python(name, answers)
+                        self.assertEqual(code, 1, output)  # arrêt voulu : Python trop ancien
+                        # Avant tout autre texte, et dans les deux langues.
+                        self.assertTrue(output.lstrip().startswith("➜ Language / Langue [EN]"), output[:200])
+                        self.assertIn("1/7 - Checking Python", output)
+                        self.assertIn("Python 3.10 or newer is required.", output)
+                        self.assertNotIn("Vérification de Python", output)
+                        self.assertNotIn("Il faut Python", output)
+                        self.assertNotIn("Installe-le", output)
+
+    def test_first_question_accepts_french(self):
+        for name in INSTALLERS:
+            with self.subTest(script=name):
+                self.WHOLE = (name,)
+                for answers in ("fr\n", "FR\n", " fr \n", "français\n"):
+                    with self.subTest(answers=answers):
+                        code, output = self.run_whole_installer_until_python(name, answers)
+                        self.assertEqual(code, 1, output)
+                        self.assertTrue(output.lstrip().startswith("➜ Language / Langue [EN]"), output[:200])
+                        self.assertIn("1/7 \u2014 Vérification de Python", output)
+                        self.assertIn("Il faut Python 3.10 ou plus récent.", output)
+                        self.assertNotIn("Checking Python", output)
+                        self.assertNotIn("is required", output)
+
+    def test_first_question_default_follows_a_previous_french_choice(self):
+        for name in INSTALLERS:
+            with self.subTest(script=name):
+                self.WHOLE = (name,)
+                code, output = self.run_whole_installer_until_python(name, "\n", language="fr")
+                self.assertEqual(code, 1, output)
+                self.assertTrue(output.lstrip().startswith("➜ Language / Langue [FR]"), output[:200])
+                self.assertIn("Il faut Python 3.10 ou plus récent.", output)
+                code, output = self.run_whole_installer_until_python(name, "en\n", language="fr")
+                self.assertIn("Python 3.10 or newer is required.", output)
+
+    def english_config_answers(self, name, target):
+        answers = f"{target}\ny\n2\nsk-test-only\nn\nn\n"
+        if name == "install.sh":
+            answers += "n\n"  # iCloud option
+        return answers
+
+    def test_config_records_the_interface_language_and_english_text_has_no_french(self):
+        french = ("Une clé API était déjà configurée", "Identifiant du modèle", "Ton choix",
+                  "Colle ta clé", "Les options", "Installer le réveil", "Générer aussi la carte",
+                  "Qui es-tu", "config.env écrit", "Bobine peut te dire", "Réglages repris")
+        for name in INSTALLERS:
+            depot = self.make_depot(name)
+            for language in ("en", "fr"):
+                with self.subTest(script=name, language=language):
+                    self.env["LANGUE_INTERFACE"] = language
+                    target = self.home / (language + "-" + Path(name).stem)
+                    output = self.run_installer(name, depot, self.english_config_answers(name, target), config=True)
+                    lines = (target / "config.env").read_text(encoding="utf-8").splitlines()
+                    self.assertEqual(sum(line.startswith("LANGUE_INTERFACE=") for line in lines), 1)
+                    self.assertIn(f"LANGUE_INTERFACE={language}", lines)
+                    self.assertIn("OPENAI_API_KEY=sk-test-only", lines)
+                    self.assertNotIn("sk-test-only", output)
+                    if language == "en":
+                        self.assertIn("5/7 - Options", output)
+                        self.assertIn("config.env written (key included, readable by you only)", output)
+                        self.assertTrue(lines[0].startswith("# Bobine configuration (generated by"), lines[0])
+                        for phrase in french:
+                            self.assertNotIn(phrase, output)
+                        self.assertNotIn("Résumés", "\n".join(lines))
+                    else:
+                        self.assertIn("5/7 \u2014 Les options", output)
+                        self.assertIn("config.env écrit (clé comprise, lisible par toi seul)", output)
+                        self.assertNotIn("config.env written", output)
+
+    def test_missing_key_means_english_and_the_key_is_not_duplicated_on_reinstall(self):
+        for name in INSTALLERS:
+            with self.subTest(script=name):
+                depot = self.make_depot(name)
+                # Une configuration d'avant cette clé, sans LANGUE_INTERFACE : l'anglais.
+                (depot / "config.env").write_text('NOM="Bobine"\nLANGUE_INTERFACE=fr\n', encoding="utf-8")
+                self.env.pop("LANGUE_INTERFACE", None)
+                output = self.run_installer(name, depot, f"{depot}\nn\nn\nn\nn\n", config=True)
+                self.assertIn("config.env written", output)
+                self.assertEqual(
+                    (depot / "config.env").read_text(encoding="utf-8").count("LANGUE_INTERFACE="), 1)
+
+    def test_english_refusal_of_a_nonempty_folder(self):
+        self.env["LANGUE_INTERFACE"] = "en"
+        for name in INSTALLERS:
+            with self.subTest(script=name):
+                depot = self.make_depot(name)
+                foreign = self.home / ("foreign-en-" + Path(name).stem)
+                foreign.mkdir()
+                (foreign / "ingest.py").write_text("private core\n", encoding="utf-8")
+                before = snapshot(foreign)
+                empty = self.home / ("empty-en-" + Path(name).stem)
+                output = self.run_installer(name, depot, f"{foreign}\n{empty}\n")
+                self.assertIn(REFUSAL_EN, output)
+                self.assertNotIn(REFUSAL, output)
+                self.assertEqual(snapshot(foreign), before)
+
+    def test_shared_page_messages_follow_the_language_of_config(self):
+        """page-locale.sh, chargé seul (activer-demander.sh...), lit LANGUE_INTERFACE dans config.env."""
+        for name in INSTALLERS:
+            edition = (ROOT / name).parent
+            for config, expected, absent in (
+                ('LANGUE_INTERFACE=fr\n', "Demander n'a pas été modifié.", "was not changed"),
+                ('LANGUE_INTERFACE=en\n', "Demander was not changed.", "n'a pas été modifié"),
+                ('NOM="Bobine"\n', "Demander was not changed.", "n'a pas été modifié"),
+            ):
+                with self.subTest(script=name, config=config):
+                    folder = self.home / ("page-" + Path(name).stem + str(abs(hash(config))))
+                    folder.mkdir()
+                    (folder / "config.env").write_text(config, encoding="utf-8")
+                    self.env.pop("LANGUE_INTERFACE", None)
+                    code = ('SCRIPT_DIR="$1"\n. "$2/page-locale.sh"\nannoncer_desactivation 2\n')
+                    output = self.run_bash(["-c", code, "page-fixture", folder, edition])
+                    self.assertIn(expected, output)
+                    self.assertNotIn(absent, output)
+
 
     def run_profile_block(self, name, folder, answers):
         """Execute only the installer's optional profile question, in `folder`."""
         text = (ROOT / name).read_text(encoding="utf-8")
-        helpers = text[text.index("if [ -t 1 ]; then"):
-                       text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         block = text[text.index("# Profil (facultatif)"):text.index("# écrire config.env")]
         code = ("set -u\ncd \"$1\" || exit 1\nDEPOT=" + shlex.quote(str((ROOT / name).parent)) + "\n"
                 + helpers + block)
@@ -1148,7 +1313,7 @@ class InstallationSafety(unittest.TestCase):
             (self.bin / command).write_text("#!/bin/bash\nexit 0\n")
             (self.bin / command).chmod(0o755)
         text = (ROOT / name).read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         deps = text.split("# ---------------------------------------------------------------- 6. dépendances\n", 1)[1]
         # Les deux éditions génèrent la page juste après les dépendances
         # (bloc « génération locale »), avant toute question sur Demander.
@@ -1176,7 +1341,7 @@ class InstallationSafety(unittest.TestCase):
         (code / "vault.html").write_text("keep code folder page\n")
         (data / "vault.html").write_text("old data page\n")
         text = (ROOT / "linux/install-linux.sh").read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         block = text.split("# ---------------------------------------------------------------- génération locale\n", 1)[1].split("# ---------------------------------------------------------------- 7.", 1)[0]
         self.run_bash(["-c", 'SCRIPT_DIR="$1"\nPY="$2"\nDEPOT="$3"\n' + helpers + block,
                        "generation", code, sys.executable, ROOT / "linux"])
@@ -1389,8 +1554,7 @@ class InstallationSafety(unittest.TestCase):
     # ------------------------------------------------------------ installateur Mac
     def mac_final_harness(self):
         text = (ROOT / "install.sh").read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):
-                       text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         block = text.split("# ---------------------------------------------------------------- 8. Demander\n", 1)[1]
         block = block.split("# ---------------------------------------------------------- générique de fin", 1)[0]
         return ('set -u\nSCRIPT_DIR="$1"\nPY="$2"\nDEPOT="$3"\ncd "$SCRIPT_DIR" || exit 1\n' + helpers +
@@ -1450,8 +1614,7 @@ class InstallationSafety(unittest.TestCase):
 
     def test_mac_commands_created_once_and_never_overwritten(self):
         text = (ROOT / "install.sh").read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):
-                       text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         block = text.split("# ----------------------------------------------------- petits plus (macOS)\n", 1)[1]
         block = block.split("# Un petit README", 1)[0]
         code = 'set -u\ncd "$1" || exit 1\nDEPOT="$2"\n' + helpers + block
@@ -1967,8 +2130,7 @@ class InstallationSafety(unittest.TestCase):
 
     def linux_final_harness(self):
         text = (ROOT / "linux/install-linux.sh").read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):
-                       text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         block = text.split("# ---------------------------------------------------------------- 8. Demander\n", 1)[1]
         block = block.split("# ---------------------------------------------------------- générique de fin", 1)[0]
         return ('set -u\nSCRIPT_DIR="$1"\nPY="$2"\nDEPOT="$3"\ncd "$SCRIPT_DIR" || exit 1\n' + helpers +
@@ -2045,7 +2207,7 @@ class InstallationSafety(unittest.TestCase):
     def run_dependencies(self, name, vault):
         """Exécute la vraie étape « 6. dépendances », avec ses faux outils."""
         text = (ROOT / name).read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         deps = text.split("# ---------------------------------------------------------------- 6. dépendances\n", 1)[1]
         deps = deps.split("# ---------------------------------------------------------------- génération locale", 1)[0]
         code = ('set -u\nSCRIPT_DIR="$1"\nPY="$2"\ncd "$1" || exit 1\nDEPOT="$3"\n'
@@ -2144,7 +2306,7 @@ class InstallationSafety(unittest.TestCase):
     def reveil_harness(self, name):
         """Exécute le vrai bloc du réveil (Mac : « réveil (launchd) », Linux : étape 7)."""
         text = (ROOT / name).read_text()
-        helpers = text[text.index("if [ -t 1 ]; then"):text.index("# ------------------------------------------------------------------- bannière")]
+        helpers = installer_helpers(text)
         if name == "install.sh":
             block = text.split("# ---------------------------------------------------------------- réveil (launchd)\n", 1)[1]
             block = block.split("# ---------------------------------------------------------------- 6. dépendances", 1)[0]

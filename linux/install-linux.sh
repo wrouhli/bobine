@@ -21,6 +21,13 @@ else
   FONCE=""; GRAS=""; VERT=""; JAUNE=""; VIOLET=""; CYAN=""; FIN=""
 fi
 
+# Langue de l'interface : en (défaut) ou fr. Elle se choisit à la première question
+# (choisir_langue) et s'écrit dans config.env (LANGUE_INTERFACE). T "texte fr" "texte en"
+# affiche le texte de la langue choisie ; D est le tiret cadratin des textes français.
+D=$'\xe2\x80\x94'
+T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+oui_non() { if [ "$1" = oui ]; then T "oui" "yes"; else T "non" "no"; fi; }   # valeurs internes oui/non, affichées dans la langue choisie
+
 ok()    { printf "  ${VERT}✓${FIN} %s\n" "$1"; }
 etape() { printf "\n${VIOLET}${GRAS}  ── %s${FIN}\n" "$1"; }
 note()  { printf "  ${FONCE}%s${FIN}\n" "$1"; }
@@ -52,7 +59,7 @@ question() {  # $1 = texte, $2 = défaut ; la réponse est renvoyée sur stdout
 
 confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
   local defaut="${2:-o}" invite reponse
-  if [ "$defaut" = "o" ]; then invite="O/n"; else invite="o/N"; fi
+  if [ "$defaut" = "o" ]; then invite="$(T "O/n" "Y/n")"; else invite="$(T "o/N" "y/N")"; fi
   printf "  ${CYAN}➜${FIN} %s ${FONCE}[%s]${FIN} : " "$1" "$invite" >&2
   read -r reponse || true
   if [ -z "$reponse" ]; then reponse="$defaut"; fi
@@ -62,11 +69,27 @@ confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
   esac
 }
 
+choisir_langue() {  # première question, bilingue : en par défaut, fr si demandé
+  local reponse defaut="en"
+  if [ -z "${LANGUE_INTERFACE:-}" ] && [ -f "$DEPOT/config.env" ]; then
+    LANGUE_INTERFACE="$(grep -m1 '^LANGUE_INTERFACE=' "$DEPOT/config.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
+  fi
+  if [ "${LANGUE_INTERFACE:-}" = fr ]; then defaut="fr"; fi
+  printf "\n  ${CYAN}➜${FIN} Language / Langue ${FONCE}[%s]${FIN} : " "$(printf '%s' "$defaut" | tr '[:lower:]' '[:upper:]')" >&2
+  read -r reponse || true
+  reponse="$(nettoie "$(printf '%s' "$reponse" | tr '[:upper:]' '[:lower:]')")"
+  case "${reponse:-$defaut}" in
+    fr|f|francais|français|french) LANGUE_INTERFACE="fr" ;;
+    *) LANGUE_INTERFACE="en" ;;
+  esac
+  export LANGUE_INTERFACE
+}
+
 secret() {  # $1 = texte ; lit sans afficher (pour la clé API)
   local reponse
   {
     printf "  ${CYAN}➜${FIN} %s\n" "$1"
-    printf "  ${FONCE}(colle ta clé puis Entrée — elle ne s'affichera pas)${FIN}\n  > "
+    printf "  ${FONCE}%s${FIN}\n  > " "$(T "(colle ta clé puis Entrée $D elle ne s'affichera pas)" "(paste your key, then press Enter. It will not be displayed)")"
   } >&2
   read -rs reponse || true
   printf "\n" >&2
@@ -89,24 +112,24 @@ secret() {  # $1 = texte ; lit sans afficher (pour la clé API)
 installer_dependances() {
   local py=.venv/bin/python rc
   if [ -x .venv/bin/pip ]; then
-    echo "Bobine : installation avec .venv/bin/pip"
+    echo "$(T "Bobine : installation avec .venv/bin/pip" "Bobine: installing with .venv/bin/pip")"
     .venv/bin/pip install --upgrade pip -q &&
       .venv/bin/pip install -q -r requirements.txt
   elif "$py" -m pip --version >/dev/null 2>&1; then
-    echo "Bobine : installation avec .venv/bin/python -m pip"
+    echo "$(T "Bobine : installation avec .venv/bin/python -m pip" "Bobine: installing with .venv/bin/python -m pip")"
     "$py" -m pip install --upgrade pip -q &&
       "$py" -m pip install -q -r requirements.txt
   elif command -v uv >/dev/null 2>&1; then
-    echo "Bobine : pas de pip dans .venv, installation avec uv pip ($(command -v uv))"
+    echo "$(T "Bobine : pas de pip dans .venv, installation avec uv pip ($(command -v uv))" "Bobine: no pip in .venv, installing with uv pip ($(command -v uv))")"
     uv pip install --python "$py" -q -r requirements.txt
   else
-    echo "Bobine : ni pip ni uv, ajout de pip avec python -m ensurepip puis python -m pip"
+    echo "$(T "Bobine : ni pip ni uv, ajout de pip avec python -m ensurepip puis python -m pip" "Bobine: neither pip nor uv found, adding pip with python -m ensurepip then python -m pip")"
     "$py" -m ensurepip --upgrade &&
       "$py" -m pip install --upgrade pip -q &&
       "$py" -m pip install -q -r requirements.txt
   fi
   rc=$?
-  if [ "$rc" -ne 0 ]; then echo "Bobine : échec de l'installation des dépendances (code $rc)"; fi
+  if [ "$rc" -ne 0 ]; then echo "$(T "Bobine : échec de l'installation des dépendances (code $rc)" "Bobine: dependency installation failed (code $rc)")"; fi
   return "$rc"
 }
 
@@ -243,13 +266,13 @@ reveil_libre() {  # $1 = fichier du réveil de Bobine, $2 = script relevé par c
   local autre
   if [ ! -e "$1" ] && [ ! -L "$1" ]; then return 0; fi
   if autre="$(lire_reveils examiner "$1" "$2" 2>/dev/null)"; then return 0; fi
-  if [ -z "$autre" ]; then autre="dossier inconnu"; else autre="$(affiche "$autre")"; fi
-  avis "Un réveil existe déjà pour un autre dossier Bobine ($autre)."
-  if confirmer "Le remplacer par celui de ce dossier ?" "n"; then
+  if [ -z "$autre" ]; then autre="$(T "dossier inconnu" "unknown folder")"; else autre="$(affiche "$autre")"; fi
+  avis "$(T "Un réveil existe déjà pour un autre dossier Bobine ($autre)." "A scheduled job already exists for another Bobine folder ($autre).")"
+  if confirmer "$(T "Le remplacer par celui de ce dossier ?" "Replace it with the one from this folder?")" "n"; then
     return 0
   fi
-  note "D'accord, on n'y touche pas : ce dossier n'aura pas de réveil automatique."
-  note "Tu pourras relancer l'installation plus tard pour changer d'avis."
+  note "$(T "D'accord, on n'y touche pas : ce dossier n'aura pas de réveil automatique." "OK, leaving it alone: this folder will have no automatic schedule.")"
+  note "$(T "Tu pourras relancer l'installation plus tard pour changer d'avis." "You can run the installer again later if you change your mind.")"
   return 1
 }
 
@@ -284,11 +307,11 @@ ranger_anciens_reveils() {  # $1 = dossier des réveils, $2 = script de ce dossi
   # Lecture sur le descripteur 3 : les réponses, elles, viennent du clavier.
   while IFS=$'\t' read -r fichier nom <&3; do
     [ -n "$fichier" ] || continue
-    avis "Un ancien réveil ($nom) relève déjà ce dossier."
-    if confirmer "Le remplacer par celui de Bobine ?" "o"; then
+    avis "$(T "Un ancien réveil ($nom) relève déjà ce dossier." "An older scheduled job ($nom) already watches this folder.")"
+    if confirmer "$(T "Le remplacer par celui de Bobine ?" "Replace it with Bobine's?")" "o"; then
       retirer_ancien_reveil "$fichier" "$nom"
     else
-      note "D'accord, il est gardé : deux réveils relèveront ce dossier."
+      note "$(T "D'accord, il est gardé : deux réveils relèveront ce dossier." "OK, it is kept: two scheduled jobs will watch this folder.")"
     fi
   done 3<<<"$liste"
 }
@@ -314,16 +337,18 @@ retirer_ancien_reveil() {  # $1 = fichier .service, $2 = nom de l'unité (sans .
   fi
   systemctl --user daemon-reload 2>/dev/null || true
   if [ "$ranges" = "oui" ]; then
-    ok "Ancien réveil ($2) arrêté, gardé dans ${SAUVEGARDE##*/}/anciens-reveils/"
+    ok "$(T "Ancien réveil ($2) arrêté, gardé dans ${SAUVEGARDE##*/}/anciens-reveils/" "Old scheduled job ($2) stopped, kept in ${SAUVEGARDE##*/}/anciens-reveils/")"
   else
-    avis "L'ancien réveil ($2) est arrêté, mais ses fichiers n'ont pas pu être rangés : ils restent en place."
+    avis "$(T "L'ancien réveil ($2) est arrêté, mais ses fichiers n'ont pas pu être rangés : ils restent en place." "The old scheduled job ($2) is stopped, but its files could not be moved aside: they stay in place.")"
   fi
 }
+
+choisir_langue
 
 # Page, réglage « Demander » et service de page : logique partagée avec
 # activer-demander.sh, desactiver-demander.sh et ouvrir-ma-page.sh.
 if [ ! -f "$DEPOT/page-locale.sh" ]; then
-  avis "Il manque le fichier page-locale.sh : télécharge à nouveau Bobine."
+  avis "$(T "Il manque le fichier page-locale.sh : télécharge à nouveau Bobine." "The file page-locale.sh is missing: download Bobine again.")"
   exit 1
 fi
 # shellcheck source=page-locale.sh
@@ -339,22 +364,28 @@ cat <<'BANDEAU'
    ██████╔╝╚██████╔╝██████╔╝██║██║ ╚████║███████║
    ╚═════╝  ╚═════╝ ╚═════╝ ╚═╝╚═╝  ╚═══╝╚══════╝
 BANDEAU
-printf "${FIN}${FONCE}                  par Wahid Rouhli${FIN}\n\n"
+printf "${FIN}${FONCE}                  %s Wahid Rouhli${FIN}\n\n" "$(T "par" "by")"
+if [ "${LANGUE_INTERFACE:-en}" = fr ]; then
 printf "${FIN}   tes vidéos sauvegardées deviennent une base locale, cherchable,\n"
-printf "   à toi. Version Linux — pour un serveur ou un petit VPS.\n"
+printf "   à toi. Version Linux $D pour un serveur ou un petit VPS.\n"
 printf "   ${FONCE}(accepte les propositions par défaut en appuyant sur Entrée)${FIN}\n"
+else
+printf "${FIN}   your saved videos become a local, searchable base\n"
+printf "   that is yours. Linux version: for a server or a small VPS.\n"
+printf "   ${FONCE}(accept the default suggestions by pressing Enter)${FIN}\n"
+fi
 
 # ---------------------------------------------------------------- 0. plateforme
 if [ "$(uname -s)" != "Linux" ]; then
-  avis "Ce script est prévu pour Linux (Debian/Ubuntu ou cousins)."
-  note "Sur macOS, utilise plutôt l'installeur du projet d'origine (Bobine)."
-  if ! confirmer "Continuer quand même ?" "n"; then
+  avis "$(T "Ce script est prévu pour Linux (Debian/Ubuntu ou cousins)." "This script is meant for Linux (Debian/Ubuntu or relatives).")"
+  note "$(T "Sur macOS, utilise plutôt l'installeur du projet d'origine (Bobine)." "On macOS, use the original project's installer (Bobine) instead.")"
+  if ! confirmer "$(T "Continuer quand même ?" "Continue anyway?")" "n"; then
     exit 1
   fi
 fi
 
 # ---------------------------------------------------------------- 1. Python
-etape "1/7 — Vérification de Python"
+etape "$(T "1/7 $D Vérification de Python" "1/7 - Checking Python")"
 PY=""
 for candidat in python3.13 python3.12 python3.11 python3.10 python3; do
   if command -v "$candidat" >/dev/null 2>&1; then
@@ -364,35 +395,35 @@ for candidat in python3.13 python3.12 python3.11 python3.10 python3; do
   fi
 done
 if [ -z "$PY" ]; then
-  avis "Il faut Python 3.10 ou plus récent."
-  note "Installe-le avec :   sudo apt install python3 python3-venv"
+  avis "$(T "Il faut Python 3.10 ou plus récent." "Python 3.10 or newer is required.")"
+  note "$(T "Installe-le avec :   sudo apt install python3 python3-venv" "Install it with:   sudo apt install python3 python3-venv")"
   exit 1
 fi
-ok "Python : $PY ($("$PY" -V 2>&1))"
+ok "$(T "Python : $PY ($("$PY" -V 2>&1))" "Python: $PY ($("$PY" -V 2>&1))")"
 if ! "$PY" -c 'import ensurepip' >/dev/null 2>&1; then
   PAQUET_VENV="$("$PY" -c 'import sys; print("python%d.%d-venv" % sys.version_info[:2])' 2>/dev/null || echo python3-venv)"
-  avis "Python est là, mais son module « venv » est incomplet (paquet système manquant)."
-  note "Installe-le d'abord, puis relance :   sudo apt install $PAQUET_VENV"
+  avis "$(T "Python est là, mais son module « venv » est incomplet (paquet système manquant)." "Python is there, but its \"venv\" module is incomplete (system package missing).")"
+  note "$(T "Installe-le d'abord, puis relance :   sudo apt install $PAQUET_VENV" "Install it first, then run again:   sudo apt install $PAQUET_VENV")"
   exit 1
 fi
 
 # ---------------------------------------------------------------- 2. nom du vault
-etape "2/7 — Le nom de ton vault"
+etape "$(T "2/7 $D Le nom de ton vault" "2/7 - Your vault's name")"
 NOM_DEFAUT="Bobine"
 if [ -f "$DEPOT/config.env" ]; then
   ANCIEN_NOM="$(grep -m1 '^NOM=' "$DEPOT/config.env" 2>/dev/null | cut -d'=' -f2- | tr -d '"' || true)"
   if [ -n "${ANCIEN_NOM:-}" ]; then NOM_DEFAUT="$ANCIEN_NOM"; fi
 fi
-note "Il apparaîtra sur ta page et dans tes notifications — et donnera son nom au dossier par défaut."
-NOM_VAULT="$(question "Comment veux-tu l'appeler ?" "$NOM_DEFAUT")"
+note "$(T "Il apparaîtra sur ta page et dans tes notifications $D et donnera son nom au dossier par défaut." "It will appear on your page and in your notifications, and it names the default folder.")"
+NOM_VAULT="$(question "$(T "Comment veux-tu l'appeler ?" "What do you want to call it?")" "$NOM_DEFAUT")"
 NOM_VAULT="$(nettoie "$(printf '%s' "$NOM_VAULT" | tr -d '/"\\')")"
 if [ -z "$NOM_VAULT" ]; then NOM_VAULT="Bobine"; fi
-ok "Nom choisi : $NOM_VAULT"
+ok "$(T "Nom choisi : $NOM_VAULT" "Name chosen: $NOM_VAULT")"
 
 # ---------------------------------------------------------------- 3. emplacement
-etape "3/7 — Où installer ton vault ?"
-note "Ton vault, c'est TON dossier : tes fiches, ta page, ta configuration."
-note "Choisis un endroit que tu gardes — pas le dossier téléchargé (il ne servira plus)."
+etape "$(T "3/7 $D Où installer ton vault ?" "3/7 - Where to install your vault?")"
+note "$(T "Ton vault, c'est TON dossier : tes fiches, ta page, ta configuration." "Your vault is YOUR folder: your notes, your page, your configuration.")"
+note "$(T "Choisis un endroit que tu gardes $D pas le dossier téléchargé (il ne servira plus)." "Pick a place you will keep, not the downloaded folder (it will not be needed any more).")"
 
 DEFAUT_CIBLE="$HOME/$NOM_VAULT"
 if [ -f "$DEPOT/config.env" ] || [ -d "$DEPOT/.venv" ]; then
@@ -400,11 +431,11 @@ if [ -f "$DEPOT/config.env" ] || [ -d "$DEPOT/.venv" ]; then
 fi
 
 CIBLE=""; GARDE=""; essais=0
-REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
 while [ -z "$CIBLE" ]; do
   essais=$((essais + 1))
   if [ "$essais" -gt 6 ]; then
-    avis "Trop de tentatives — relance l'installation quand tu veux."
+    avis "$(T "Trop de tentatives $D relance l'installation quand tu veux." "Too many attempts. Run the installer again whenever you like.")"
     exit 1
   fi
   # shellcheck disable=SC2088  # « ~ » littéral tapé par l'utilisateur, développé à la main
@@ -417,13 +448,13 @@ while [ -z "$CIBLE" ]; do
   if [ -z "$CIBLE" ]; then CIBLE="$DEFAUT_CIBLE"; fi
   case "$CIBLE" in
     /*) ;;
-    *)  avis "Indique un dossier complet — par exemple :  ~/MonBobine"
-        REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+    *)  avis "$(T "Indique un dossier complet $D par exemple :  ~/MonBobine" "Give a full folder path, for example:  ~/MyBobine")"
+        REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
         CIBLE=""; continue ;;
   esac
   if [ "$CIBLE" = "$HOME" ]; then
-    avis "Ça, c'est tout ton dossier personnel — choisis un dossier dédié (ex. ~/MonBobine)."
-    REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+    avis "$(T "Ça, c'est tout ton dossier personnel $D choisis un dossier dédié (ex. ~/MonBobine)." "That is your whole home folder. Pick a dedicated folder (e.g. ~/MyBobine).")"
+    REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
     CIBLE=""; continue
   fi
   if [ "$CIBLE" -ef "$DEPOT" ]; then
@@ -431,24 +462,24 @@ while [ -z "$CIBLE" ]; do
     break
   fi
   if ! mkdir -p "$CIBLE" 2>/dev/null; then
-    avis "Impossible de créer « $(affiche "$CIBLE") » (droits ?)."
-    REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+    avis "$(T "Impossible de créer « $(affiche "$CIBLE") » (droits ?)." "Cannot create \"$(affiche "$CIBLE")\" (permissions?).")"
+    REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
     CIBLE=""; continue
   fi
   if ! CONTENU="$(/bin/ls -Aq "$CIBLE" 2>/dev/null)" || [ -n "$CONTENU" ]; then
     if [ -f "$CIBLE/config.env" ] || [ -d "$CIBLE/.venv" ]; then
       # Un Bobine déjà installé ailleurs : on propose de le mettre à jour.
       # Seuls les fichiers programme changent ; fiches, réglages et pages restent intacts.
-      if confirmer "Ce dossier contient déjà un Bobine. Le mettre à jour en gardant tes fiches et tes réglages ?" "o"; then
+      if confirmer "$(T "Ce dossier contient déjà un Bobine. Le mettre à jour en gardant tes fiches et tes réglages ?" "This folder already contains a Bobine. Update it, keeping your notes and settings?")" "o"; then
         GARDE="maj"
         break
       fi
-      note "D'accord, on n'y touche pas."
-      REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+      note "$(T "D'accord, on n'y touche pas." "OK, leaving it alone.")"
+      REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
       CIBLE=""; continue
     fi
-    avis "Ce dossier contient déjà des fichiers. Choisis un dossier vide pour les protéger."
-    REP="$(question "Emplacement de ton vault" "$(affiche "$DEFAUT_CIBLE")")"
+    avis "$(T "Ce dossier contient déjà des fichiers. Choisis un dossier vide pour les protéger." "This folder already contains files. Pick an empty folder to protect them.")"
+    REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
     CIBLE=""; continue
   fi
 done
@@ -467,17 +498,17 @@ installer_fichier() {  # $1 = chemin relatif au dépôt
   [ -f "$source" ] || return 0
   if [ "$GARDE" = "maj" ]; then
     if [ -L "$destination" ]; then
-      avis "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour."
+      avis "$(T "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a symbolic link on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -d "$destination" ]; then
-      avis "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour."
+      avis "$(T "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a folder on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -f "$destination" ]; then
       if identiques "$source" "$destination"; then return 0; fi
       if ! mkdir -p "$(dirname "$SAUVEGARDE/$1")" || ! cp -p "$destination" "$SAUVEGARDE/$1"; then
-        avis "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour."
+        avis "$(T "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour." "Cannot back up \"$1\": it is kept as is, not updated.")"
         return 0
       fi
       SAUVES=$((SAUVES + 1))
@@ -494,7 +525,7 @@ installer_fichier() {  # $1 = chemin relatif au dépôt
 }
 
 if [ "$GARDE" = "oui" ]; then
-  ok "D'accord — ce dossier devient ton dossier Bobine (installé sur place)."
+  ok "$(T "D'accord $D ce dossier devient ton dossier Bobine (installé sur place)." "OK, this folder becomes your Bobine folder (installed in place).")"
 else
   if [ "$GARDE" = "maj" ]; then
     # Un dossier de sauvegarde par mise à jour, horodaté ; un suffixe le rend unique
@@ -509,7 +540,7 @@ else
     ANCIEN_NOM="$(grep -m1 '^NOM=' "$CIBLE/config.env" 2>/dev/null | cut -d'=' -f2- | tr -d '"' || true)"
     if [ -n "${ANCIEN_NOM:-}" ] && [ "$NOM_VAULT" = "${NOM_DEFAUT:-$NOM_VAULT}" ] && [ "$ANCIEN_NOM" != "$NOM_VAULT" ]; then
       NOM_VAULT="$ANCIEN_NOM"
-      ok "Nom repris de ta configuration : $NOM_VAULT"
+      ok "$(T "Nom repris de ta configuration : $NOM_VAULT" "Name taken from your configuration: $NOM_VAULT")"
     fi
   fi
   for f in ingest.py filtre.py enrichir.py generate_page.py graphe.py \
@@ -533,21 +564,21 @@ else
   done
   if [ "$GARDE" = "maj" ]; then
     if [ "$REMPLACES" -eq 0 ] && [ "$AJOUTES" -eq 0 ]; then
-      ok "Ton dossier Bobine est déjà à jour : $(affiche "$CIBLE")"
+      ok "$(T "Ton dossier Bobine est déjà à jour : $(affiche "$CIBLE")" "Your Bobine folder is already up to date: $(affiche "$CIBLE")")"
     else
       BILAN=""
-      if [ "$REMPLACES" -eq 1 ]; then BILAN="1 fichier remplacé"; fi
-      if [ "$REMPLACES" -gt 1 ]; then BILAN="$REMPLACES fichiers remplacés"; fi
-      if [ "$AJOUTES" -eq 1 ]; then BILAN="${BILAN:+$BILAN, }1 fichier ajouté"; fi
-      if [ "$AJOUTES" -gt 1 ]; then BILAN="${BILAN:+$BILAN, }$AJOUTES fichiers ajoutés"; fi
+      if [ "$REMPLACES" -eq 1 ]; then BILAN="$(T "1 fichier remplacé" "1 file replaced")"; fi
+      if [ "$REMPLACES" -gt 1 ]; then BILAN="$(T "$REMPLACES fichiers remplacés" "$REMPLACES files replaced")"; fi
+      if [ "$AJOUTES" -eq 1 ]; then BILAN="${BILAN:+$BILAN, }$(T "1 fichier ajouté" "1 file added")"; fi
+      if [ "$AJOUTES" -gt 1 ]; then BILAN="${BILAN:+$BILAN, }$(T "$AJOUTES fichiers ajoutés" "$AJOUTES files added")"; fi
       if [ "$SAUVES" -gt 0 ]; then
-        BILAN="$BILAN, anciens fichiers gardés dans ${SAUVEGARDE##*/}/"
+        BILAN="$BILAN, $(T "anciens fichiers gardés dans ${SAUVEGARDE##*/}/" "previous files kept in ${SAUVEGARDE##*/}/")"
       fi
-      ok "Mise à jour de ton dossier Bobine : $BILAN"
+      ok "$(T "Mise à jour de ton dossier Bobine : $BILAN" "Your Bobine folder is updated: $BILAN")"
     fi
-    note "Tes fiches, tes réglages et tes pages n'ont pas bougé."
+    note "$(T "Tes fiches, tes réglages et tes pages n'ont pas bougé." "Your notes, settings and pages were not touched.")"
   else
-    ok "Fichiers installés dans : $(affiche "$CIBLE")"
+    ok "$(T "Fichiers installés dans : $(affiche "$CIBLE")" "Files installed in: $(affiche "$CIBLE")")"
   fi
 fi
 cd "$CIBLE" || exit 1
@@ -560,6 +591,34 @@ chmod +x watch-linux.sh inbox_server.py page_server.py activer-page-web.sh desin
   activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh 2>/dev/null || true
 
 # Une petite page d'accueil (elle sera remplacée toute seule au premier vrai passage).
+if [ ! -f "vault.html" ] && [ "${LANGUE_INTERFACE:-en}" != fr ]; then
+  cat > "vault.html" <<'PAGE'
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bobine</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:#201a3d;color:#f3ecff;font-family:-apple-system,"SF Pro Text",Helvetica,sans-serif}
+  .carte{background:#2c2452;border:1px solid #4a3f7d;border-radius:18px;padding:40px 46px;
+         max-width:540px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+  h1{margin:0 0 12px;font-size:26px}
+  p{margin:8px 0;color:#c9bdf0;line-height:1.55}
+  .petit{font-size:13px;color:#8f83bd;margin-top:18px}
+</style>
+</head>
+<body>
+  <div class="carte">
+    <h1>🎞️ Bobine</h1>
+    <p>Your page is ready. It will fill up automatically<br>after your first shared video.</p>
+    <p class="petit">This page lives on your machine.<br>(Drop a link in inbox.txt, or let the schedule run.)</p>
+  </div>
+</body>
+</html>
+PAGE
+fi
 if [ ! -f "vault.html" ]; then
   cat > "vault.html" <<'PAGE'
 <!doctype html>
@@ -590,133 +649,134 @@ PAGE
 fi
 
 # ---------------------------------------------------------------- 4. clé API
-etape "4/7 — Les résumés automatiques (clé API)"
-note "Facultatif mais recommandé : un résumé + des thèmes pour chaque vidéo."
-note "C'est TA clé (quelques centimes pour des centaines de vidéos) ; elle reste ici, sur ta machine."
+etape "$(T "4/7 $D Les résumés automatiques (clé API)" "4/7 - Automatic summaries (API key)")"
+note "$(T "Facultatif mais recommandé : un résumé + des thèmes pour chaque vidéo." "Optional but recommended: a summary + topics for each video.")"
+note "$(T "C'est TA clé (quelques centimes pour des centaines de vidéos) ; elle reste ici, sur ta machine." "It is YOUR key (a few cents for hundreds of videos); it stays here, on your machine.")"
 API_BLOC=""
 ANCIENNE_CONFIG=""
 if [ -f config.env ]; then
   ANCIENNE_CONFIG="config.env.bak-$(date '+%Y%m%d-%H%M%S')"
   cp config.env "$ANCIENNE_CONFIG"
   chmod 600 "$ANCIENNE_CONFIG"   # elle contient la clé API : lisible par toi seul
-  note "Ancienne configuration sauvegardée dans $ANCIENNE_CONFIG"
+  note "$(T "Ancienne configuration sauvegardée dans $ANCIENNE_CONFIG" "Previous configuration backed up to $ANCIENNE_CONFIG")"
 fi
 VIEILLE_CLE=""
 if [ -n "$ANCIENNE_CONFIG" ]; then
   VIEILLE_CLE="$(grep -m1 -E '^(DEEPSEEK|OPENAI|OPENROUTER|GEMINI)_API_KEY=|^API_KEY=' "$ANCIENNE_CONFIG" 2>/dev/null || true)"
 fi
 if [ -n "$VIEILLE_CLE" ]; then
-  if confirmer "Une clé API était déjà configurée — la garder ?" "o"; then
+  if confirmer "$(T "Une clé API était déjà configurée $D la garder ?" "An API key was already configured. Keep it?")" "o"; then
     API_BLOC="$VIEILLE_CLE"
     VIEUX_MODELE="$(grep -m1 -E '^API_MODEL=' "$ANCIENNE_CONFIG" 2>/dev/null || true)"
     [ -n "$VIEUX_MODELE" ] && API_BLOC="$API_BLOC
 $VIEUX_MODELE"
-    ok "Clé conservée"
+    ok "$(T "Clé conservée" "Key kept")"
   else
     VIEILLE_CLE=""
   fi
 fi
-if [ -z "$API_BLOC" ] && confirmer "Activer les résumés automatiques ?" "o"; then
-  echo "   1) DeepSeek    — le moins cher (recommandé)"
+if [ -z "$API_BLOC" ] && confirmer "$(T "Activer les résumés automatiques ?" "Turn on automatic summaries?")" "o"; then
+  echo "$(T "   1) DeepSeek    $D le moins cher (recommandé)" "   1) DeepSeek    - cheapest (recommended)")"
   echo "   2) OpenAI"
-  echo "   3) OpenRouter  — des modèles gratuits existent"
-  echo "   4) Un autre service compatible OpenAI"
-  echo "   5) Plus tard"
-  CHOIX="$(question "Ton choix" "1")"
+  echo "$(T "   3) OpenRouter  $D des modèles gratuits existent" "   3) OpenRouter  - free models exist")"
+  echo "$(T "   4) Un autre service compatible OpenAI" "   4) Another OpenAI-compatible service")"
+  echo "$(T "   5) Plus tard" "   5) Later")"
+  CHOIX="$(question "$(T "Ton choix" "Your choice")" "1")"
   case "$CHOIX" in
     1)
-      CLE="$(secret "Colle ta clé DeepSeek (platform.deepseek.com)")"
+      CLE="$(secret "$(T "Colle ta clé DeepSeek (platform.deepseek.com)" "Paste your DeepSeek key (platform.deepseek.com)")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
-      if [ -n "$CLE" ]; then API_BLOC="DEEPSEEK_API_KEY=$CLE"; ok "Clé DeepSeek enregistrée (masquée)"; fi ;;
+      if [ -n "$CLE" ]; then API_BLOC="DEEPSEEK_API_KEY=$CLE"; ok "$(T "Clé DeepSeek enregistrée (masquée)" "DeepSeek key saved (hidden)")"; fi ;;
     2)
-      CLE="$(secret "Colle ta clé OpenAI (platform.openai.com/api-keys)")"
+      CLE="$(secret "$(T "Colle ta clé OpenAI (platform.openai.com/api-keys)" "Paste your OpenAI key (platform.openai.com/api-keys)")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
       if [ -n "$CLE" ]; then
         API_BLOC="OPENAI_API_KEY=$CLE
 API_MODEL=gpt-4o-mini"
-        ok "Clé OpenAI enregistrée (masquée)"
+        ok "$(T "Clé OpenAI enregistrée (masquée)" "OpenAI key saved (hidden)")"
       fi ;;
     3)
-      CLE="$(secret "Colle ta clé OpenRouter (openrouter.ai)")"
+      CLE="$(secret "$(T "Colle ta clé OpenRouter (openrouter.ai)" "Paste your OpenRouter key (openrouter.ai)")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
       if [ -n "$CLE" ]; then
-        MODELE="$(question "Identifiant du modèle (bouton « copier » sur la page du modèle)" "")"
+        MODELE="$(question "$(T "Identifiant du modèle (bouton « copier » sur la page du modèle)" "Model identifier (the \"copy\" button on the model's page)")" "")"
         API_BLOC="OPENROUTER_API_KEY=$CLE"
         [ -n "$MODELE" ] && API_BLOC="$API_BLOC
 API_MODEL=$MODELE"
-        ok "Clé OpenRouter enregistrée (masquée)"
+        ok "$(T "Clé OpenRouter enregistrée (masquée)" "OpenRouter key saved (hidden)")"
       fi ;;
     4)
-      CLE="$(secret "Colle ta clé API")"
+      CLE="$(secret "$(T "Colle ta clé API" "Paste your API key")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
-      BASE="$(question "Adresse (base_url) du service, ex. https://api.exemple.com/v1" "")"
-      MODELE="$(question "Identifiant du modèle" "")"
+      BASE="$(question "$(T "Adresse (base_url) du service, ex. https://api.exemple.com/v1" "Service address (base_url), e.g. https://api.example.com/v1")" "")"
+      MODELE="$(question "$(T "Identifiant du modèle" "Model identifier")" "")"
       if [ -n "$CLE" ] && [ -n "$BASE" ]; then
         API_BLOC="API_KEY=$CLE
 API_BASE_URL=$BASE"
         [ -n "$MODELE" ] && API_BLOC="$API_BLOC
 API_MODEL=$MODELE"
-        ok "Clé enregistrée (masquée)"
+        ok "$(T "Clé enregistrée (masquée)" "Key saved (hidden)")"
       fi ;;
     *)
-      note "D'accord — tu pourras ajouter ta clé plus tard dans config.env." ;;
+      note "$(T "D'accord $D tu pourras ajouter ta clé plus tard dans config.env." "OK, you can add your key later in config.env.")" ;;
   esac
   if [ -z "$API_BLOC" ]; then
-    note "(pas de clé pour l'instant : tu pourras en ajouter une plus tard dans config.env)"
+    note "$(T "(pas de clé pour l'instant : tu pourras en ajouter une plus tard dans config.env)" "(no key for now: you can add one later in config.env)")"
   fi
 fi
 
 # ---------------------------------------------------------------- 5. options
-etape "5/7 — Les options"
+etape "$(T "5/7 $D Les options" "5/7 - Options")"
 REVEIL="non"; CARTE="oui"
-if confirmer "Installer le réveil automatique (systemd : toutes les 15 minutes, et dès qu'un lien arrive) ?" "o"; then
+if confirmer "$(T "Installer le réveil automatique (systemd : toutes les 15 minutes, et dès qu'un lien arrive) ?" "Install the automatic schedule (systemd: every 15 minutes, and as soon as a link arrives)?")" "o"; then
   REVEIL="oui"
 fi
-if confirmer "Générer aussi la carte des thèmes (graph.html) ?" "o"; then
+if confirmer "$(T "Générer aussi la carte des thèmes (graph.html) ?" "Also generate the topics map (graph.html)?")" "o"; then
   CARTE="oui"; else CARTE="non"
 fi
 
 # Profil (facultatif) : quelques lignes sur toi pour le bloc « Pour toi ».
 # Jamais écrasé : s'il existe déjà, on le garde tel quel.
 if [ ! -f "Mon profil.txt" ]; then
-  note "Bobine peut te dire ce que chaque vidéo t'apporte. Pour ça, décris-toi en une ou deux phrases."
-  note "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)"
-  PROFIL="$(question "Qui es-tu, et que cherches-tu dans tes vidéos ?" "")"
+  note "$(T "Bobine peut te dire ce que chaque vidéo t'apporte. Pour ça, décris-toi en une ou deux phrases." "Bobine can tell you what each video brings you. To do that, describe yourself in a sentence or two.")"
+  note "$(T "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)" "(optional: press Enter to skip; you can do it later in \"Mon profil.txt\")")"
+  PROFIL="$(question "$(T "Qui es-tu, et que cherches-tu dans tes vidéos ?" "Who are you, and what are you looking for in your videos?")" "")"
   {
-    echo "# Ton profil Bobine (facultatif)."
-    echo "# Écris quelques lignes sur toi : ce que tu fais, ce que tu cherches dans tes vidéos."
-    echo "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche."
-    echo "# Les lignes qui commencent par # sont des explications : elles ne sont jamais lues."
-    echo "# Ce texte est envoyé à ton service d'IA avec les demandes de résumé : évite les informations sensibles."
+    echo "$(T "# Ton profil Bobine (facultatif)." "# Your Bobine profile (optional).")"
+    echo "$(T "# Écris quelques lignes sur toi : ce que tu fais, ce que tu cherches dans tes vidéos." "# Write a few lines about yourself: what you do, what you look for in your videos.")"
+    echo "$(T "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche." "# Bobine uses it for the \"For you\" block of each note.")"
+    echo "$(T "# Les lignes qui commencent par # sont des explications : elles ne sont jamais lues." "# Lines starting with # are explanations: they are never read.")"
+    echo "$(T "# Ce texte est envoyé à ton service d'IA avec les demandes de résumé : évite les informations sensibles." "# This text is sent to your AI service with the summary requests: avoid sensitive information.")"
     echo
     if [ -n "$PROFIL" ]; then printf '%s\n' "$PROFIL"; fi
   } > "Mon profil.txt"
   chmod 600 "Mon profil.txt"
-  if [ -n "$PROFIL" ]; then ok "Profil enregistré (Mon profil.txt)"; else note "Pas de profil pour l'instant : « Mon profil.txt » t'attend."; fi
+  if [ -n "$PROFIL" ]; then ok "$(T "Profil enregistré (Mon profil.txt)" "Profile saved (Mon profil.txt)")"; else note "$(T "Pas de profil pour l'instant : « Mon profil.txt » t'attend." "No profile for now: \"Mon profil.txt\" is waiting for you.")"; fi
 else
-  ok "Profil conservé (Mon profil.txt)"
+  ok "$(T "Profil conservé (Mon profil.txt)" "Profile kept (Mon profil.txt)")"
 fi
 
 # écrire config.env (nouveau, en gardant l'éventuelle clé récupérée)
 {
-  echo "# Bobine — configuration (généré par install-linux.sh le $(date '+%d/%m/%Y'))"
-  echo "# Détails et réglages avancés : voir config.example.env"
+  echo "$(T "# Bobine $D configuration (généré par install-linux.sh le $(date '+%d/%m/%Y'))" "# Bobine configuration (generated by install-linux.sh on $(date '+%Y-%m-%d'))")"
+  echo "$(T "# Détails et réglages avancés : voir config.example.env" "# Details and advanced settings: see config.example.env")"
   echo
   echo "NOM=\"$NOM_VAULT\""
   echo "CARTE=\"$CARTE\""
+  echo "LANGUE_INTERFACE=${LANGUE_INTERFACE:-en}"
   if [ -n "$API_BLOC" ]; then
     echo
     echo "$API_BLOC"
     case "$API_BLOC" in
       *API_MODEL=*) ;;
       *DEEPSEEK_API_KEY=*)
-        echo "# Modèle des résumés (facultatif) : deepseek-chat par défaut. Si DeepSeek"
-        echo "# le retire, mets ici l'identifiant actuel (voir platform.deepseek.com) :"
+        echo "$(T "# Modèle des résumés (facultatif) : deepseek-chat par défaut. Si DeepSeek" "# Summary model (optional): deepseek-chat by default. If DeepSeek")"
+        echo "$(T "# le retire, mets ici l'identifiant actuel (voir platform.deepseek.com) :" "# removes it, put the current identifier here (see platform.deepseek.com):")"
         echo "#API_MODEL=deepseek-chat" ;;
     esac
   fi
   echo
-  echo "# Langue des résumés : fr (défaut) ou en"
+  echo "$(T "# Langue des résumés : fr (défaut) ou en" "# Summary language: fr (default) or en")"
   echo "#LANGUE_RESUMES=en"
   # Réglages avancés de l'ancienne configuration, gardés tels quels (chemins,
   # cookies, notification, jeton du serveur de liens, mot de passe de la page…).
@@ -724,7 +784,7 @@ fi
     GARDES="$(grep -E '^(VAULT|INBOX|FFMPEG_DIR|COOKIES|LANGUE_RESUMES|NOTIF_CMD|INBOX_TOKEN|PAGE_PASSWORD|PAGE_ORIGIN|DEMANDER)=' "$ANCIENNE_CONFIG" 2>/dev/null || true)"
     if [ -n "$GARDES" ]; then
       echo
-      echo "# Réglages repris de ta configuration précédente :"
+      echo "$(T "# Réglages repris de ta configuration précédente :" "# Settings kept from your previous configuration:")"
       echo "$GARDES"
     fi
   fi
@@ -735,18 +795,18 @@ if ! grep -Eq '^INBOX_TOKEN=["'"'"']?[^"'"'"'[:space:]]' config.env; then
   JETON_NOUVEAU="$("$PY" -c 'import secrets; print(secrets.token_hex(16))')"
   if [ -n "$JETON_NOUVEAU" ]; then
     sed -i '/^INBOX_TOKEN=["'"'"']*[[:space:]]*$/d' config.env   # ligne vide laissée par une ancienne config
-    { echo; echo "# Jeton de l'extension Chromium (ligne de couplage : ./activer-page-web.sh ton-domaine)"; echo "INBOX_TOKEN=\"$JETON_NOUVEAU\""; } >> config.env
+    { echo; echo "$(T "# Jeton de l'extension Chromium (ligne de couplage : ./activer-page-web.sh ton-domaine)" "# Chromium extension token (pairing line: ./activer-page-web.sh your-domain)")"; echo "INBOX_TOKEN=\"$JETON_NOUVEAU\""; } >> config.env
   fi
   unset JETON_NOUVEAU
 fi
-ok "config.env écrit (clé comprise, lisible par toi seul)"
+ok "$(T "config.env écrit (clé comprise, lisible par toi seul)" "config.env written (key included, readable by you only)")"
 
 # ---------------------------------------------------------------- 6. dépendances
-etape "6/7 — Environnement Python et dépendances"
+etape "$(T "6/7 $D Environnement Python et dépendances" "6/7 - Python environment and dependencies")"
 mkdir -p logs
 if [ ! -d .venv ]; then
-  note "Création de l'environnement Python…"
-  "$PY" -m venv .venv || { avis "Impossible de créer l'environnement."; note "Souvent, il manque :  sudo apt install python3-venv"; exit 1; }
+  note "$(T "Création de l'environnement Python…" "Creating the Python environment…")"
+  "$PY" -m venv .venv || { avis "$(T "Impossible de créer l'environnement." "Cannot create the environment.")"; note "$(T "Souvent, il manque :  sudo apt install python3-venv" "Often, this is missing:  sudo apt install python3-venv")"; exit 1; }
 fi
 if [ -x .venv/bin/python ]; then
   # En arrière-plan, pour afficher l'attente ; méthode et détails : logs/install.log.
@@ -757,7 +817,7 @@ if [ -x .venv/bin/python ]; then
     case $((tours % 4)) in
       0) points="." ;; 1) points=".." ;; 2) points="..." ;; 3) points="...." ;;
     esac
-    printf "\r  ${FONCE}⏳ Installation des dépendances%-4s  (1 à 3 minutes)${FIN}" "$points"
+    printf "\r  ${FONCE}⏳ %s%-4s  (%s)${FIN}" "$(T "Installation des dépendances" "Installing dependencies")" "$points" "$(T "1 à 3 minutes" "1 to 3 minutes")"
     tours=$((tours + 1))
     sleep 1
   done
@@ -765,29 +825,29 @@ if [ -x .venv/bin/python ]; then
   rc=$?
   printf "\r%*s\r" 70 ""
   if [ "$rc" -ne 0 ]; then
-    avis "L'installation des dépendances a échoué — détails dans logs/install.log"
+    avis "$(T "L'installation des dépendances a échoué $D détails dans logs/install.log" "Installing the dependencies failed. Details in logs/install.log")"
     exit 1
   fi
-  ok "Dépendances installées (yt-dlp, faster-whisper, gallery-dl, numpy)"
+  ok "$(T "Dépendances installées (yt-dlp, faster-whisper, gallery-dl, numpy)" "Dependencies installed (yt-dlp, faster-whisper, gallery-dl, numpy)")"
 else
-  avis "L'environnement .venv est introuvable."
+  avis "$(T "L'environnement .venv est introuvable." "The .venv environment cannot be found.")"
   exit 1
 fi
 
 if command -v ffmpeg >/dev/null 2>&1; then
-  ok "ffmpeg trouvé"
+  ok "$(T "ffmpeg trouvé" "ffmpeg found")"
 else
-  avis "ffmpeg est introuvable — nécessaire pour la transcription."
-  if confirmer "L'installer maintenant avec apt ? (sudo apt install ffmpeg)" "o"; then
+  avis "$(T "ffmpeg est introuvable $D nécessaire pour la transcription." "ffmpeg is missing, needed for transcription.")"
+  if confirmer "$(T "L'installer maintenant avec apt ? (sudo apt install ffmpeg)" "Install it now with apt? (sudo apt install ffmpeg)")" "o"; then
     # shellcheck disable=SC2024  # le journal appartient à l'utilisateur, c'est voulu
     if sudo apt-get install -y ffmpeg > logs/ffmpeg-install.log 2>&1; then
-      ok "ffmpeg installé"
+      ok "$(T "ffmpeg installé" "ffmpeg installed")"
     else
-      avis "L'installation de ffmpeg a échoué — détails dans logs/ffmpeg-install.log"
-      note "Installe-le à la main :   sudo apt install ffmpeg"
+      avis "$(T "L'installation de ffmpeg a échoué $D détails dans logs/ffmpeg-install.log" "Installing ffmpeg failed. Details in logs/ffmpeg-install.log")"
+      note "$(T "Installe-le à la main :   sudo apt install ffmpeg" "Install it by hand:   sudo apt install ffmpeg")"
     fi
   else
-    note "D'accord — plus tard :   sudo apt install ffmpeg"
+    note "$(T "D'accord $D plus tard :   sudo apt install ffmpeg" "OK, later:   sudo apt install ffmpeg")"
   fi
 fi
 
@@ -796,11 +856,11 @@ PAGE_PRETE="non"
 if preparer_page; then
   PAGE_PRETE="oui"
 else
-  note "La page précédente reste disponible si elle existe."
+  note "$(T "La page précédente reste disponible si elle existe." "The previous page stays available if there is one.")"
 fi
 
 # ---------------------------------------------------------------- 7. réveil + finitions
-etape "7/7 — Le réveil automatique (systemd) et les finitions"
+etape "$(T "7/7 $D Le réveil automatique (systemd) et les finitions" "7/7 - The automatic schedule (systemd) and finishing touches")"
 # Bobine n'en fait tourner qu'un à la fois : celui d'un autre dossier n'est
 # remplacé qu'avec ton accord (reveil_libre). Les anciennes unités d'un autre nom
 # qui relèvent CE dossier sont proposées au remplacement (ranger_anciens_reveils).
@@ -819,7 +879,7 @@ elif [ "$REVEIL" = "oui" ]; then
   # lisible pour systemd, et la lecture des réveils sait reconnaître un chemin cité.
   cat > "$UNIT_DIR/bobine-watch.service" <<EOF
 [Unit]
-Description=Bobine — relève la boîte de réception et prépare les fiches
+Description=$(T "Bobine $D relève la boîte de réception et prépare les fiches" "Bobine: checks the inbox and prepares the notes")
 
 [Service]
 Type=oneshot
@@ -828,7 +888,7 @@ WorkingDirectory="$SCRIPT_DIR"
 EOF
   cat > "$UNIT_DIR/bobine-watch.timer" <<EOF
 [Unit]
-Description=Bobine — réveil toutes les 15 minutes
+Description=$(T "Bobine $D réveil toutes les 15 minutes" "Bobine: wake-up every 15 minutes")
 
 [Timer]
 OnCalendar=*:0/15
@@ -839,7 +899,7 @@ WantedBy=timers.target
 EOF
   cat > "$UNIT_DIR/bobine-watch.path" <<EOF
 [Unit]
-Description=Bobine — déclenche la relève dès qu'un lien arrive
+Description=$(T "Bobine $D déclenche la relève dès qu'un lien arrive" "Bobine: triggers the check as soon as a link arrives")
 
 [Path]
 PathModified="$SCRIPT_DIR/inbox.txt"
@@ -849,75 +909,75 @@ Unit=bobine-watch.service
 WantedBy=paths.target
 EOF
   if systemctl --user daemon-reload 2>/dev/null && systemctl --user enable --now bobine-watch.timer 2>/dev/null; then
-    ok "Réveil installé (minuteur systemd) — premier passage imminent"
+    ok "$(T "Réveil installé (minuteur systemd) $D premier passage imminent" "Scheduled job installed (systemd timer), first run imminent")"
     if systemctl --user enable --now bobine-watch.path 2>/dev/null; then
-      ok "Relève instantanée activée — un lien poussé part tout de suite"
+      ok "$(T "Relève instantanée activée $D un lien poussé part tout de suite" "Instant check turned on: a pushed link is processed right away")"
     else
-      avis "Relève instantanée indisponible ici — le minuteur reste (15 minutes)."
+      avis "$(T "Relève instantanée indisponible ici $D le minuteur reste (15 minutes)." "Instant check unavailable here: the timer stays (15 minutes).")"
     fi
     linger="$(loginctl show-user "$USER" -p Linger 2>/dev/null | cut -d= -f2 || true)"
     if [ "${linger:-}" != "yes" ]; then
       if loginctl enable-linger "$USER" 2>/dev/null; then
-        ok "Le réveil tournera même sans session ouverte (linger activé)"
+        ok "$(T "Le réveil tournera même sans session ouverte (linger activé)" "The schedule will run even without an open session (linger enabled)")"
       else
-        avis "Le réveil ne tourne que pendant tes sessions ouvertes."
-        note "Pour qu'il tourne en permanence :   sudo loginctl enable-linger $USER"
+        avis "$(T "Le réveil ne tourne que pendant tes sessions ouvertes." "The schedule only runs during your open sessions.")"
+        note "$(T "Pour qu'il tourne en permanence :   sudo loginctl enable-linger $USER" "To make it run permanently:   sudo loginctl enable-linger $USER")"
       fi
     fi
   else
-    avis "systemd --user n'est pas disponible ici — le réveil n'a pas été activé."
-    note "Ajoute plutôt cette ligne à ta crontab (crontab -e) :"
+    avis "$(T "systemd --user n'est pas disponible ici $D le réveil n'a pas été activé." "systemd --user is not available here: the schedule was not turned on.")"
+    note "$(T "Ajoute plutôt cette ligne à ta crontab (crontab -e) :" "Add this line to your crontab instead (crontab -e):")"
     note "*/15 * * * * /bin/bash $SCRIPT_DIR/watch-linux.sh >/dev/null 2>&1"
     REVEIL="cron"
   fi
 else
-  note "D'accord — pas de réveil. Tu pourras lancer ./watch-linux.sh à la main."
+  note "$(T "D'accord $D pas de réveil. Tu pourras lancer ./watch-linux.sh à la main." "OK, no schedule. You can run ./watch-linux.sh by hand.")"
 fi
 
 # Bonus : Crush (lecture des fiches dans le terminal)
 if command -v crush >/dev/null 2>&1; then
-  ok "Crush est déjà installé ✓ (lance « crush » dans ce dossier pour interroger tes fiches)"
+  ok "$(T "Crush est déjà installé ✓ (lance « crush » dans ce dossier pour interroger tes fiches)" "Crush is already installed ✓ (run \"crush\" in this folder to query your notes)")"
 else
-  note "Bonus (facultatif) : Crush, un assistant IA pour le terminal — il lit tes"
-  note "fiches quand tu le lances ici. Installation : voir README.md, « Crush »."
+  note "$(T "Bonus (facultatif) : Crush, un assistant IA pour le terminal $D il lit tes" "Bonus (optional): Crush, an AI assistant for the terminal. It reads your")"
+  note "$(T "fiches quand tu le lances ici. Installation : voir README.md, « Crush »." "notes when you launch it here. Installation: see README.md, \"Crush\".")"
 fi
 
 # On prépare .crushrc : lu automatiquement quand on lance « crush » dans ce dossier.
 if [ -f .crushrc ]; then
-  cp .crushrc ".crushrc.bak-$(date '+%Y%m%d-%H%M%S')" 2>/dev/null && note "Ancien .crushrc sauvegardé (.crushrc.bak-…)"
+  cp .crushrc ".crushrc.bak-$(date '+%Y%m%d-%H%M%S')" 2>/dev/null && note "$(T "Ancien .crushrc sauvegardé (.crushrc.bak-…)" "Previous .crushrc backed up (.crushrc.bak-…)")"
 fi
 {
-  echo "# Bobine — réglages de Crush pour ce dossier (lus automatiquement par « crush »)."
+  echo "$(T "# Bobine $D réglages de Crush pour ce dossier (lus automatiquement par « crush »)." "# Bobine: Crush settings for this folder (read automatically by \"crush\").")"
   case "${API_BLOC:-}" in
     *DEEPSEEK_API_KEY=*)
       CLE_CRUSH="$(printf '%s\n' "$API_BLOC" | grep -m1 '^DEEPSEEK_API_KEY=' | cut -d= -f2-)"
-      echo "# Ta clé (la même que pour tes résumés — aussi dans config.env) :"
+      echo "$(T "# Ta clé (la même que pour tes résumés $D aussi dans config.env) :" "# Your key (the same as for your summaries, also in config.env):")"
       echo "export DEEPSEEK_API_KEY=\"$CLE_CRUSH\""
       echo
-      echo "# Le fournisseur et le modèle (rapide et économique) :"
+      echo "$(T "# Le fournisseur et le modèle (rapide et économique) :" "# The provider and the model (fast and cheap):")"
       echo 'provider add deepseek --type openai-compat --base-url "https://api.deepseek.com/v1" --api-key "$DEEPSEEK_API_KEY"'
       echo "model large deepseek/deepseek-v4-flash"
       echo "model small deepseek/deepseek-v4-flash"
       ;;
     *OPENAI_API_KEY=*)
       CLE_CRUSH="$(printf '%s\n' "$API_BLOC" | grep -m1 '^OPENAI_API_KEY=' | cut -d= -f2-)"
-      echo "# Ta clé (la même que pour tes résumés — aussi dans config.env) :"
+      echo "$(T "# Ta clé (la même que pour tes résumés $D aussi dans config.env) :" "# Your key (the same as for your summaries, also in config.env):")"
       echo "export OPENAI_API_KEY=\"$CLE_CRUSH\""
       echo
-      echo "# Le fournisseur :"
+      echo "$(T "# Le fournisseur :" "# The provider:")"
       echo 'provider add openai --type openai --base-url "https://api.openai.com/v1" --api-key "$OPENAI_API_KEY"'
       ;;
     *OPENROUTER_API_KEY=*)
       CLE_CRUSH="$(printf '%s\n' "$API_BLOC" | grep -m1 '^OPENROUTER_API_KEY=' | cut -d= -f2-)"
-      echo "# Ta clé (la même que pour tes résumés — aussi dans config.env) :"
+      echo "$(T "# Ta clé (la même que pour tes résumés $D aussi dans config.env) :" "# Your key (the same as for your summaries, also in config.env):")"
       echo "export OPENROUTER_API_KEY=\"$CLE_CRUSH\""
       echo
-      echo "# Le fournisseur :"
+      echo "$(T "# Le fournisseur :" "# The provider:")"
       echo 'provider add openrouter --type openrouter --base-url "https://openrouter.ai/api/v1" --api-key "$OPENROUTER_API_KEY"'
       ;;
     *)
-      echo "# Pas de clé API pour l'instant — la même clé que tes résumés ira ici."
-      echo "# Quand tu l'auras, décommente ces lignes :"
+      echo "$(T "# Pas de clé API pour l'instant $D la même clé que tes résumés ira ici." "# No API key for now: the same key as your summaries will go here.")"
+      echo "$(T "# Quand tu l'auras, décommente ces lignes :" "# When you have it, uncomment these lines:")"
       echo '# export DEEPSEEK_API_KEY="sk-…"'
       echo '# provider add deepseek --type openai-compat --base-url "https://api.deepseek.com/v1" --api-key "$DEEPSEEK_API_KEY"'
       echo "# model large deepseek/deepseek-v4-flash"
@@ -925,96 +985,97 @@ fi
       ;;
   esac
   echo
-  echo "# Lecture seule : Crush lit et cherche tes fiches (sans te demander à chaque fois)."
-  echo "# Les outils qui modifient des fichiers, lancent des commandes ou vont sur internet"
-  echo "# sont retirés : Crush ne peut ni écrire, ni exécuter, ni envoyer tes fiches ailleurs."
+  echo "$(T "# Lecture seule : Crush lit et cherche tes fiches (sans te demander à chaque fois)." "# Read-only: Crush reads and searches your notes (without asking you each time).")"
+  echo "$(T "# Les outils qui modifient des fichiers, lancent des commandes ou vont sur internet" "# The tools that modify files, run commands or go on the internet")"
+  echo "$(T "# sont retirés : Crush ne peut ni écrire, ni exécuter, ni envoyer tes fiches ailleurs." "# are removed: Crush can neither write, nor run, nor send your notes elsewhere.")"
   echo "permissions allow view ls grep glob"
   echo "permissions deny bash edit multiedit write fetch download sourcegraph lsp_rename lsp_replace_symbol"
   echo
-  echo "# Pas de statistiques anonymes."
+  echo "$(T "# Pas de statistiques anonymes." "# No anonymous statistics.")"
   echo "option metrics false"
 } > .crushrc
 chmod 600 .crushrc
 if [ -n "${CLE_CRUSH:-}" ]; then
-  ok "Crush pré-réglé (.crushrc — il prendra ta clé tout seul)"
+  ok "$(T "Crush pré-réglé (.crushrc $D il prendra ta clé tout seul)" "Crush preset (.crushrc: it will pick up your key by itself)")"
 else
-  note "Crush pré-réglé (.crushrc — il te manquera juste une clé API, une ligne t'y attend)"
+  note "$(T "Crush pré-réglé (.crushrc $D il te manquera juste une clé API, une ligne t'y attend)" "Crush preset (.crushrc: only an API key is missing, a line is waiting for it)")"
 fi
 
 # ---------------------------------------------------------------- 8. Demander
 # Dernière question : rien n'est imposé. Le défaut reprend l'ancien choix.
-etape "Pour finir : Demander"
-note "Demander : pose des questions à l'IA sur tes vidéos et modifie ton profil, depuis ta page."
-note "Tu pourras changer d'avis à tout moment :  ./activer-demander.sh  ou  ./desactiver-demander.sh"
+etape "$(T "Pour finir : Demander" "Last: Demander")"
+note "$(T "Demander : pose des questions à l'IA sur tes vidéos et modifie ton profil, depuis ta page." "Demander: ask the AI questions about your videos and edit your profile, from your page.")"
+note "$(T "Tu pourras changer d'avis à tout moment :  ./activer-demander.sh  ou  ./desactiver-demander.sh" "You can change your mind at any time:  ./activer-demander.sh  or  ./desactiver-demander.sh")"
 DEFAUT_DEMANDER="o"
 DEMANDER_ACTIF="non"
 if [ "$(lire_demander)" = non ]; then DEFAUT_DEMANDER="n"; fi
-if confirmer "Activer Demander (poser des questions à l'IA depuis ta page) ?" "$DEFAUT_DEMANDER"; then
+if confirmer "$(T "Activer Demander (poser des questions à l'IA depuis ta page) ?" "Turn on Demander (ask the AI questions from your page)?")" "$DEFAUT_DEMANDER"; then
   if [ "${PAGE_PRETE:-non}" = oui ]; then activer_demander page-prete; else activer_demander; fi
   rc_demander=$?
   annoncer_activation "$rc_demander"
   if [ "$rc_demander" -eq 0 ]; then DEMANDER_ACTIF="oui"; fi
   case "$rc_demander" in
-    0) DEMANDER_ETAT="oui (pour l'adresse :  ./ouvrir-ma-page.sh)" ;;
-    1) DEMANDER_ETAT="oui (ta page n'a pas démarré : relance  ./activer-demander.sh)" ;;
+    0) DEMANDER_ETAT="$(T "oui (pour l'adresse :  ./ouvrir-ma-page.sh)" "yes (for the address:  ./ouvrir-ma-page.sh)")" ;;
+    1) DEMANDER_ETAT="$(T "oui (ta page n'a pas démarré : relance  ./activer-demander.sh)" "yes (your page did not start: run  ./activer-demander.sh  again)")" ;;
     *) DEMANDER_ETAT="non modifié (config.env n'a pas pu être mis à jour)" ;;
   esac
 else
   desactiver_demander
   rc_demander=$?
   if [ "$rc_demander" -eq 2 ]; then
-    DEMANDER_ETAT="non modifié (config.env n'a pas pu être mis à jour)"
+    DEMANDER_ETAT="$(T "non modifié (config.env n'a pas pu être mis à jour)" "unchanged (config.env could not be updated)")"
   else
-    DEMANDER_ETAT="non"
-    ok "D'accord : Demander n'est pas activé. Ta page reste lisible (vault.html)."
-    note "Pour l'activer plus tard :  ./activer-demander.sh  (dans ton dossier Bobine)"
+    DEMANDER_ETAT="$(T "non" "no")"
+    ok "$(T "D'accord : Demander n'est pas activé. Ta page reste lisible (vault.html)." "OK: Demander is not turned on. Your page stays readable (vault.html).")"
+    note "$(T "Pour l'activer plus tard :  ./activer-demander.sh  (dans ton dossier Bobine)" "To turn it on later:  ./activer-demander.sh  (in your Bobine folder)")"
   fi
 fi
 
 # ---------------------------------------------------------------- résumé final
 echo
-printf "${VERT}${GRAS}  ✨ C'est prêt !${FIN}\n\n"
-printf "   Dossier         : %s\n" "$SCRIPT_DIR"
-printf "   Nom du vault    : %s\n" "$NOM_VAULT"
+printf "${VERT}${GRAS}  ✨ %s${FIN}\n\n" "$(T "C'est prêt !" "All set!")"
+printf "%s\n" "$(T "   Dossier         : $SCRIPT_DIR" "   Folder          : $SCRIPT_DIR")"
+printf "%s\n" "$(T "   Nom du vault    : $NOM_VAULT" "   Vault name      : $NOM_VAULT")"
 if [ -n "$API_BLOC" ]; then
-  printf "   Résumés auto    : oui\n"
+  printf "%s\n" "$(T "   Résumés auto    : oui" "   Auto summaries  : yes")"
 else
-  printf "   Résumés auto    : non (ajoute une clé dans config.env quand tu veux)\n"
+  printf "%s\n" "$(T "   Résumés auto    : non (ajoute une clé dans config.env quand tu veux)" "   Auto summaries  : no (add a key in config.env whenever you like)")"
 fi
-printf "   Réveil 15 min   : %s\n" "$REVEIL"
-printf "   Carte (graphe)  : %s\n" "$CARTE"
-printf "   Boîte à liens   : %s\n" "$SCRIPT_DIR/inbox.txt"
-printf "   Demander        : %s\n" "$DEMANDER_ETAT"
+printf "%s\n" "$(T "   Réveil 15 min   : $(oui_non "$REVEIL")" "   15-min schedule : $(oui_non "$REVEIL")")"
+printf "%s\n" "$(T "   Carte (graphe)  : $(oui_non "$CARTE")" "   Map (graph)     : $(oui_non "$CARTE")")"
+printf "%s\n" "$(T "   Boîte à liens   : $SCRIPT_DIR/inbox.txt" "   Link inbox      : $SCRIPT_DIR/inbox.txt")"
+printf "%s\n" "$(T "   Demander        : $DEMANDER_ETAT" "   Demander        : $DEMANDER_ETAT")"
 echo
-printf "   ${GRAS}Et maintenant ?${FIN}\n"
-printf "   1. Dépose un lien dans la boîte :\n"
+printf "   ${GRAS}%s${FIN}\n" "$(T "Et maintenant ?" "Now what?")"
+printf "%s\n" "$(T "   1. Dépose un lien dans la boîte :" "   1. Drop a link in the inbox:")"
 printf "        echo 'https://youtu.be/jNQXAC9IVRw' >> %s/inbox.txt\n" "$SCRIPT_DIR"
-printf "   2. Déclenche un passage tout de suite :\n"
+printf "%s\n" "$(T "   2. Déclenche un passage tout de suite :" "   2. Trigger a run right away:")"
 printf "        systemctl --user start bobine-watch.service\n"
-printf "   3. Surveille :  tail -f %s/logs/watch.log\n" "$SCRIPT_DIR"
+printf "%s\n" "$(T "   3. Surveille :  tail -f $SCRIPT_DIR/logs/watch.log" "   3. Watch:  tail -f $SCRIPT_DIR/logs/watch.log")"
 if [ "${DEMANDER_ACTIF:-non}" = oui ]; then
-  printf "   4. Ta page, avec Demander :  ./ouvrir-ma-page.sh  (adresse et mot de passe)\n"
+  printf "%s\n" "$(T "   4. Ta page, avec Demander :  ./ouvrir-ma-page.sh  (adresse et mot de passe)" "   4. Your page, with Demander:  ./ouvrir-ma-page.sh  (address and password)")"
 else
-  printf "   4. Ta page : %s/vault.html  (et graph.html)\n" "${VAULT_EFFECTIF:-$SCRIPT_DIR}"
+  printf "%s\n" "$(T "   4. Ta page : ${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html  (et graph.html)" "   4. Your page: ${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html  (and graph.html)")"
 fi
-printf "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens ».\n"
-printf "      Extension Chromium : ./activer-page-web.sh ton-domaine.tld affiche la ligne à coller.\n"
-printf "   6. Un jour, pour arrêter Bobine sans supprimer tes fichiers :  ./desinstaller-linux.sh\n"
+printf "%s\n" "$(T "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens »." "   5. (Option) Links over HTTP: see README.md, \"Le serveur de liens\".")"
+printf "%s\n" "$(T "      Extension Chromium : ./activer-page-web.sh ton-domaine.tld affiche la ligne à coller." "      Chromium extension: ./activer-page-web.sh your-domain.tld prints the line to paste.")"
+printf "%s\n" "$(T "   6. Un jour, pour arrêter Bobine sans supprimer tes fichiers :  ./desinstaller-linux.sh" "   6. One day, to stop Bobine without deleting your files:  ./desinstaller-linux.sh")"
 if [ -z "$GARDE" ] || [ "$GARDE" = "maj" ]; then
   echo
-  printf "   ${GRAS}Un dernier réflexe — le ménage :${FIN}\n"
-  printf "   • ton vault vit ici :       %s\n" "$(affiche "$CIBLE")"
-  printf "   • le dossier téléchargé :   %s\n" "$(affiche "$DEPOT")"
-  printf "     ne sert plus à rien — tu peux le supprimer.\n"
+  printf "   ${GRAS}%s${FIN}\n" "$(T "Un dernier réflexe $D le ménage :" "One last habit: tidying up:")"
+  printf "%s\n" "$(T "   • ton vault vit ici :       $(affiche "$CIBLE")" "   • your vault lives here:    $(affiche "$CIBLE")")"
+  printf "%s\n" "$(T "   • le dossier téléchargé :   $(affiche "$DEPOT")" "   • the downloaded folder:    $(affiche "$DEPOT")")"
+  printf "%s\n" "$(T "     ne sert plus à rien $D tu peux le supprimer." "     is no longer needed: you can delete it.")"
 fi
 
 # ---------------------------------------------------------- générique de fin
 echo
 if [ -t 1 ]; then
   DELAI="0.09"
-  printf "   ${FONCE}🎞️  Mise en bobine…${FIN}"
+  MISE="$(T "Mise en bobine…" "Winding the reel…")"
+  printf "   ${FONCE}🎞️  %s${FIN}" "$MISE"
   for c in ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷ ⣾ ⣽; do
-    printf "\r   ${FONCE}🎞️  Mise en bobine…${FIN} ${VIOLET}${c}${FIN}"
+    printf "\r   ${FONCE}🎞️  %s${FIN} ${VIOLET}${c}${FIN}" "$MISE"
     sleep 0.07
   done
   printf "\r%*s\r" 40 ""
@@ -1030,8 +1091,13 @@ printf "   ${FONCE}╭${TIRET}╮${FIN}\n"; sleep "$DELAI"
 printf "   ${FONCE}│${VIDE45}│${FIN}\n"; sleep "$DELAI"
 printf "   ${FONCE}│${FIN}${PAD17}${VIOLET}${GRAS}B O B I N E${FIN}${FONCE}${PAD17}│${FIN}\n"; sleep "$DELAI"
 printf "   ${FONCE}│${VIDE45}│${FIN}\n"; sleep "$DELAI"
+if [ "${LANGUE_INTERFACE:-en}" = fr ]; then
 printf "   ${FONCE}│${FIN}${PAD3}chaque vidéo partagée devient une fiche${PAD3}${FONCE}│${FIN}\n"; sleep "$DELAI"
 printf "   ${FONCE}│${FIN}${PAD9}à retrouver, à questionner.${PAD9}${FONCE}│${FIN}\n"; sleep "$DELAI"
+else
+printf "   ${FONCE}│${FIN}%*s%s%*s${FONCE}│${FIN}\n" 6 "" "each shared video becomes a note" 7 ""; sleep "$DELAI"
+printf "   ${FONCE}│${FIN}%*s%s%*s${FONCE}│${FIN}\n" 9 "" "to find again, to question." 9 ""; sleep "$DELAI"
+fi
 printf "   ${FONCE}╰${TIRET}╯${FIN}\n"; sleep "$DELAI"
 echo
-printf "   ${FONCE}🎞️  écrit et réalisé par Wahid Rouhli · github.com/wrouhli/bobine${FIN}\n\n"
+printf "   ${FONCE}🎞️  %s Wahid Rouhli · github.com/wrouhli/bobine${FIN}\n\n" "$(T "écrit et réalisé par" "written and made by")"

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>👉 READ ME FIRST: Installing Bobine</title>
+<style>
+  :root{
+    --ambre:#FEC90A; --ambre-clair:#FFF1C5; --vert:#28a745; --rouge:#e5484d;
+    --texte:#1c2230; --gris:#63708a; --bord:#e4e8f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f7f8fc;color:var(--texte);
+       font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .wrap{max-width:760px;margin:0 auto;padding:40px 22px 80px;}
+  .hero{text-align:center;margin-bottom:38px;}
+  .hero .big{font-size:56px;line-height:1;margin-bottom:10px;}
+  h1{font-size:34px;margin:0 0 8px;letter-spacing:-0.5px;}
+  .sub{color:var(--gris);font-size:18px;}
+  .badge{display:inline-block;background:var(--ambre-clair);color:var(--texte);
+         font-weight:600;border-radius:999px;padding:6px 14px;font-size:14px;margin-top:14px;}
+  .card{background:#fff;border:1px solid var(--bord);border-radius:16px;
+        padding:26px 28px;margin:18px 0;box-shadow:0 2px 10px rgba(28,34,48,.05);}
+  .step-num{display:inline-flex;align-items:center;justify-content:center;
+            width:34px;height:34px;border-radius:50%;background:var(--ambre);color:var(--texte);
+            font-weight:700;margin-right:10px;flex:none;}
+  .step-title{display:flex;align-items:center;font-size:20px;font-weight:700;margin-bottom:12px;}
+  .ok{color:var(--vert);font-weight:700;}
+  .no{color:var(--rouge);font-weight:700;}
+  .warn-card{background:#fff8f8;border:2px solid var(--rouge);}
+  .peace{background:#f4fbf6;border:2px solid var(--vert);}
+  .dialogue{background:#f2f3f7;border-radius:12px;padding:18px;margin:16px 0;
+            font-size:13.5px;color:#3a4152;}
+  .dlg-win{background:#fefefe;border-radius:10px;padding:20px;max-width:460px;margin:0 auto 10px;
+           box-shadow:0 10px 30px rgba(28,34,48,.18);text-align:center;border:1px solid #d8dce6;}
+  .dlg-icon{font-size:34px;}
+  .dlg-title{font-weight:700;font-size:14px;margin:8px 0 6px;}
+  .dlg-text{font-size:12.5px;color:#4a5266;margin-bottom:16px;}
+  .dlg-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  .btn{border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;border:1px solid #cdd3e0;background:#fff;color:#2c3345;position:relative;}
+  .btn.good{border:3px solid var(--vert);box-shadow:0 0 0 4px rgba(40,167,69,.15);}
+  .btn.bad{border:3px solid var(--rouge);box-shadow:0 0 0 4px rgba(229,72,77,.12);}
+  .tag{position:absolute;top:-16px;right:-14px;font-size:19px;}
+  .caption{text-align:center;color:var(--gris);font-size:13px;}
+  code{background:#eef0f6;padding:2px 7px;border-radius:6px;font-size:14px;}
+  .fp{background:#eef0f6;border-radius:8px;padding:10px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13.5px;overflow-x:auto;}
+  .footer{text-align:center;color:var(--gris);font-size:14px;margin-top:40px;}
+  a{color:var(--texte);text-decoration-color:rgba(28,34,48,.4);text-underline-offset:3px;}
+  ul{padding-left:22px;margin:8px 0;}
+  li{margin:6px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="big">🎞️</div>
+    <h1>Installing Bobine, step by step</h1>
+    <div class="sub">Read this page <b>before</b> opening "👉 2. Installer Bobine.command".<br>It tells you exactly what to click when macOS asks its questions.</div>
+    <div class="badge">Pick a dedicated folder • take your time</div>
+  </div>
+
+  <div class="card">
+    <div class="step-title"><span class="step-num">?</span>Why is macOS going to give me a hard time?</div>
+    <p>Apple doesn't know Bobine yet (it's brand new, and its creator hasn't paid Apple's $99 a year for the "official badge" 😅). So when a file comes from the Internet, macOS asks for confirmation: <b>that's normal, and actually rather healthy</b>.</p>
+    <p>Bobine's code is <b>public</b> on <a href="https://github.com/wrouhli/bobine">GitHub</a>. The installation also downloads the tools it needs. Check that the folder really comes from that repository before you allow it. If in doubt, stop: you can pick this up later.</p>
+  </div>
+
+  <div class="card">
+    <div class="step-title"><span class="step-num">1</span>Double-click "👉 2. Installer Bobine.command"</div>
+    <p>Open the folder you just downloaded and double-click <code>👉 2. Installer Bobine.command</code> (the file keeps its French name).<br>
+    An Apple dialog appears. Here is exactly what to do (your Mac may show it in your system language):</p>
+
+    <div class="dialogue">
+      <div class="dlg-win">
+        <div class="dlg-icon">⚠️</div>
+        <div class="dlg-title">"👉 2. Installer Bobine.command" Not Opened</div>
+        <div class="dlg-text">Apple could not verify that this file is free of malware that may harm your Mac or compromise your privacy.</div>
+        <div class="dlg-btns">
+          <span class="btn good">Done <span class="tag">👈 ✅</span></span>
+          <span class="btn bad">Move to Trash <span class="tag">🚫</span></span>
+        </div>
+      </div>
+      <div class="caption">(Your screen will look like this. The colored frames are ours.) Click <span class="ok">"Done"</span>.<br>
+      <b>Definitely not</b> <span class="no">"Move to Trash"</span>: that would send the file to the Trash (no big deal, but still 😄).</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-title"><span class="step-num">2</span>One permission in the Settings</div>
+    <p>Open <b>System Settings</b> (⚙️ in the Dock) → <b>Privacy &amp; Security</b> → scroll all the way down to the <b>Security</b> section. You will see a message about "Installer Bobine.command":</p>
+
+    <div class="dialogue">
+      <div class="dlg-win" style="max-width:480px;text-align:left">
+        <div class="dlg-text" style="margin-bottom:8px">"👉 2. Installer Bobine.command" was blocked because it is not from an identified developer.</div>
+        <div class="dlg-btns" style="justify-content:flex-end">
+          <span class="btn good">Open Anyway <span class="tag">👈 ✅</span></span>
+        </div>
+      </div>
+      <div class="caption">Click <span class="ok">"Open Anyway"</span>, then confirm with your fingerprint / password.<br>
+      <b>Can't see it?</b> No panic: this button only appears <u>after</u> step 1 (and only for a while). Redo step 1 first, then come back here.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-title"><span class="step-num">3</span>Double-click "👉 2. Installer Bobine.command" again</div>
+    <p>Last dialog, last click:</p>
+
+    <div class="dialogue">
+      <div class="dlg-win">
+        <div class="dlg-icon">❓</div>
+        <div class="dlg-title">"👉 2. Installer Bobine.command": are you sure you want to open it?</div>
+        <div class="dlg-text">macOS cannot verify that this file is free of malware. Are you sure you want to open it?</div>
+        <div class="dlg-btns">
+          <span class="btn good">Open Anyway <span class="tag">👈 ✅</span></span>
+        </div>
+      </div>
+      <div class="caption">Click <span class="ok">"Open Anyway"</span> (or simply "Open", depending on your macOS version) and off you go: <b>Terminal opens by itself and the installation starts!</b> 🎬<br>
+      The installer first asks <code>Language / Langue [EN]</code>. Press Enter for English, or type <code>fr</code> for French.</div>
+    </div>
+  </div>
+
+  <div class="card peace">
+    <div class="step-title">🛟 If you clicked "Move to Trash" (it happens to everyone!)</div>
+    <p>No panic, nothing is lost:</p>
+    <ul>
+      <li><b>Option 1:</b> open the <b>Trash</b>, right-click "👉 2. Installer Bobine.command" → <b>"Put Back"</b>.</li>
+      <li><b>Option 2:</b> double-click the ZIP file you downloaded again: a brand new folder is recreated.</li>
+    </ul>
+    <p>Then restart at step 1 (click "Done" this time 😄).</p>
+  </div>
+
+  <div class="card">
+    <div class="step-title">💻 Plan B: the method that always works</div>
+    <p>If Apple's dialogs get the better of you, there is a guaranteed path with no surprise windows:</p>
+    <ul>
+      <li>Open <b>Terminal</b> (⌘ + Space → type "Terminal" → Enter)</li>
+      <li>Type <code>cd&nbsp;</code> (with the space), then <b>drag the downloaded folder</b> into the window, then Enter</li>
+      <li>Then type: <span class="fp">./install.sh</span> and Enter</li>
+    </ul>
+    <p>It is exactly the same installation, run directly.</p>
+  </div>
+
+  <div class="footer">
+    🎞️ Bobine: open source, free, no account. <a href="https://github.com/wrouhli/bobine">github.com/wrouhli/bobine</a><br>
+    <span style="font-size:12.5px">This help page is included in the downloaded folder: you can close it and reopen it at any time.</span>
+  </div>
+
+</div>
+</body>
+</html>

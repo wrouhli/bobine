@@ -23,7 +23,7 @@ Tu partages une vidéo depuis ton iPhone. Quelques minutes plus tard, Bobine l'a
 > 🍎 **Mac + iPhone** : tu es au bon endroit. Télécharge le dossier, double-clique, c'est fini (iCloud, notifications, Crush).
 > 🐧 **Linux / VPS**, la version serveur : installeur, réveil systemd, page en HTTPS → **[linux/](linux/README.md)**
 
-> **🌍 Langue des résumés :** les résumés sont écrits en français par défaut. Une option permet de les avoir en anglais ; elle est expliquée dans les réglages avancés ci-dessous.
+> **🌍 Langue :** l'installeur et la page d'aide sont en anglais par défaut (la page des vidéos et ses notifications restent pour l'instant en français). Pour le français, réponds `fr` à la première question de l'installeur (`Language / Langue [EN]`) ou mets `LANGUE_INTERFACE=fr` dans `config.env`. Les résumés sont écrits en français par défaut ; une option permet de les avoir en anglais (`LANGUE_RESUMES`, réglage distinct de la langue de l'interface), expliquée dans les réglages avancés ci-dessous.
 
 > **📥 Tu viens de télécharger le dossier ?** Ouvre d'abord **« 👉 1. LIS-MOI D'ABORD (installation) »** : cette page t'accompagne clic par clic pendant l'installation (questions de sécurité de macOS comprises). Tout est aussi détaillé dans la section [Installation](#installation).
 
@@ -145,7 +145,7 @@ D'autres fournisseurs marchent aussi, chacun avec sa ligne :
 | Google Gemini | `GEMINI_API_KEY=…` | `API_MODEL=…` obligatoire |
 | Tout service compatible OpenAI | `API_KEY=…` + `API_BASE_URL=…` | `API_MODEL=…` obligatoire |
 
-Pour des résumés en anglais, ajoute `LANGUE_RESUMES=en` dans `config.env`. Les pages et les messages restent en français. Le modèle DeepSeek existant reste le défaut ; si le fournisseur ne l'accepte plus, tu peux en choisir un autre avec `API_MODEL=…`.
+Pour des résumés en anglais, ajoute `LANGUE_RESUMES=en` dans `config.env`. La langue de l'interface est un réglage distinct : `LANGUE_INTERFACE=en` (défaut) ou `LANGUE_INTERFACE=fr` dans `config.env`. Le modèle DeepSeek existant reste le défaut ; si le fournisseur ne l'accepte plus, tu peux en choisir un autre avec `API_MODEL=…`.
 
 </details>
 
