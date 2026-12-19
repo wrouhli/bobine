@@ -7,6 +7,7 @@ Lancement (aucune dépendance à installer) :
     python3 -m unittest discover -s tests
 """
 
+import io
 import json
 import re
 import shutil
@@ -313,6 +314,20 @@ class FicheComplete(unittest.TestCase):
         self.assertNotIn("Premier point important", carte)
         self.assertIn('"id": "f-yt_relance01"', carte)
         self.assertIn("ap-fiche", carte)
+
+    def test_carte_sans_numpy_ecrit_la_page_et_saute_le_graphe(self):
+        """Sans numpy (python système), vault.html est écrit, graph.html reste tel quel, code 0."""
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = vault_demo(dossier, "CARTE=oui\nSYNC_ICLOUD=non\n")
+            (racine / "graph.html").write_text("ancien graphe", encoding="utf-8")
+            sortie = io.StringIO()
+            with mock.patch.object(generate_page, "numpy_disponible", return_value=False):
+                with mock.patch.object(sys, "argv", ["generate_page.py", "--vault", str(racine)]):
+                    with mock.patch("sys.stdout", sortie):
+                        generate_page.main()
+            self.assertIn("Premier point important", (racine / "vault.html").read_text(encoding="utf-8"))
+            self.assertEqual((racine / "graph.html").read_text(encoding="utf-8"), "ancien graphe")
+        self.assertIn("graph.html non régénéré", sortie.getvalue())
 
 
 class PlateformeFacebook(unittest.TestCase):

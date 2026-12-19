@@ -153,6 +153,15 @@ def positions_initiales(entrees, iterations=700):
     return [[round(float(x), 1), round(float(y), 1)] for x, y in pos]
 
 
+def numpy_disponible():
+    """Vrai si numpy est importable : la carte du graphe en a besoin, vault.html non."""
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 TEMPLATE_LISTE = r"""<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -2448,7 +2457,9 @@ def main():
     ecrire_atomique(vault / "vault.html", page)
     print(f"vault.html généré — {pluriel(len(entrees), 'fiche')}")
 
-    if carte and entrees:
+    if carte and entrees and not numpy_disponible():
+        print("graph.html non régénéré : numpy absent de cet interpréteur (python du venv requis)")
+    if carte and entrees and numpy_disponible():
         pos = positions_initiales(pour_carte)
         vus_themes = {}
         for e in pour_carte:
