@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Bibliothèque** : sur mobile, la frise réapparaît en bande horizontale collée sous l'en-tête, au-dessus de la liste : un bloc par jour (« Aujourd'hui », « Hier », date), une pastille cliquable par vidéo avec son heure. La frise verticale de droite reste sur grand écran, les filtres et la recherche masquent toujours les repères correspondants.
 - **Carte des thèmes** : `generate_page.py` n'échoue plus quand `numpy` manque (python système) : `vault.html` est écrit, `graph.html` reste tel quel avec un message, au lieu d'une erreur qui faisait croire que la page n'avait pas été actualisée.
 - **Fiches** : sur la page servie, « Supprimer la fiche » retire une fiche de la bibliothèque et conserve ses fichiers dans la corbeille.
 

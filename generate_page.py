@@ -263,7 +263,23 @@ TEMPLATE_LISTE = r"""<!DOCTYPE html>
   .timeline a{display:block;padding:4px 8px;text-decoration:none;border-left:2px solid var(--trait-fort);margin-left:4px}
   .timeline a:hover,.timeline a:focus-visible{border-color:var(--ambre);background:var(--surface)}
   .timeline a span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--encre-2)}
-  @media(max-width:900px){.bibliotheque-corps{display:block}.timeline{display:none}}
+  @media(max-width:900px){
+    .bibliotheque-corps{display:flex;flex-direction:column;gap:0}
+    .timeline{order:-1;display:flex;align-items:center;gap:6px;position:sticky;top:var(--h-tete,0px);z-index:9;
+      width:100%;max-width:100%;min-width:0;
+      max-height:none;overflow-x:auto;overflow-y:hidden;margin:6px 0 4px;padding:8px 2px 9px;
+      border-left:0;border-bottom:1px solid var(--trait);background:var(--verre);
+      backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .timeline::-webkit-scrollbar{display:none}
+    .timeline-jour{flex:none;display:flex;align-items:center;gap:4px;margin:0 10px 0 0;font-size:12.5px;white-space:nowrap}
+    .timeline-jour strong{display:inline;margin-right:2px;font-size:12px;color:var(--encre-2)}
+    .timeline a{display:inline-block;margin-left:0;padding:3px 8px;border:1px solid var(--trait);border-radius:999px;
+      background:var(--fond);font-size:12.5px;line-height:1.35;white-space:nowrap}
+    .timeline a span{display:none}
+    .timeline a:hover,.timeline a:focus-visible{border-color:var(--ambre);background:var(--surface)}
+    .timeline-jour[hidden],.timeline a[hidden]{display:none !important}
+    .timeline:not(:has(.timeline-jour:not([hidden]))){display:none}
+  }
   .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;margin-top:8px}
   .mois{grid-column:1/-1;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
     color:var(--encre-3);margin:26px 0 2px}
@@ -514,6 +530,15 @@ __PROFIL__
   else { try { var v = localStorage.getItem(CLE); if (v === "light" || v === "dark" || v === "system") { initial = v; } } catch (e) {} }
   choisirTheme(initial, false);
   tbtns.forEach(function(b){ b.addEventListener("click", function(){ choisirTheme(b.dataset.m, true); }); });
+
+  /* ---- frise mobile : hauteur de l'en-tete collant, exposee en --h-tete ---- */
+  var tete = document.querySelector(".tete");
+  if (tete) {
+    var calerFrise = function(){ racine.style.setProperty("--h-tete", tete.offsetHeight + "px"); };
+    calerFrise();
+    window.addEventListener("resize", calerFrise);
+    if (window.ResizeObserver) { new ResizeObserver(calerFrise).observe(tete); }
+  }
 
   /* ---- outils ---- */
   function norm(s){ return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }

@@ -172,6 +172,22 @@ class Chronologie(unittest.TestCase):
         self.assertIn("19:15", cartes)
         self.assertIn("data-horodatage=", cartes)
 
+    def test_frise_mobile_en_bande(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = vault_demo(dossier)
+            page = generer(racine)
+        self.assertNotIn(".bibliotheque-corps{display:block}.timeline{display:none}", page)
+        for fragment in (".bibliotheque-corps{display:flex;flex-direction:column;gap:0}",
+                         ".timeline{order:-1;display:flex",
+                         "position:sticky;top:var(--h-tete,0px)",
+                         "overflow-x:auto;overflow-y:hidden",
+                         ".timeline a span{display:none}",
+                         ".timeline-jour[hidden],.timeline a[hidden]{display:none !important}",
+                         ".timeline:not(:has(.timeline-jour:not([hidden]))){display:none}"):
+            self.assertIn(fragment, page)
+        self.assertIn('racine.style.setProperty("--h-tete", tete.offsetHeight + "px")', page)
+        self.assertIn('document.querySelector(".tete")', page)
+
     def test_tri_recent_d_abord_et_date_inconnue_en_fin(self):
         entrees = [
             {"horodatage": "2026-12-18T10:00:00+00:00", "fichier": "a", "lien": "", "titre": "A"},
