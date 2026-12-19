@@ -255,6 +255,12 @@ Copie la nouvelle version sur le serveur (`scp -r linux/ mon-serveur:~/bobine-no
 
 ## Entretien
 
+- **Voir l'état du vault** : `./statut.sh` affiche en une fois le réveil
+  (systemd ou cron : actif, inactif, non installé), la dernière relève, les
+  fiches indexées et les résumés en attente, la présence de la clé des
+  résumés (jamais sa valeur), les derniers échecs de `journal.json` (jetons
+  masqués) et le chemin de `logs/watch.log`. Lecture seule : rien n'est créé
+  ni modifié. Autre dossier : `./statut.sh --vault ~/Bobine`.
 - **Mettre yt-dlp à jour** (Instagram casse souvent) :
   `.venv/bin/pip install -U yt-dlp`
 - **Cookies Instagram** : en cas d'échec de téléchargement, exporte un

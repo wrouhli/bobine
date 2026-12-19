@@ -39,6 +39,7 @@ Tu partages une vidéo depuis ton iPhone. Quelques minutes plus tard, Bobine l'a
 - [Importer un export Instagram](#importer-un-export-instagram)
 - [Les coûts](#les-coûts)
 - [Dépannage : les classiques](#dépannage--les-classiques)
+- [Vérifier l'état de ton vault](#vérifier-létat-de-ton-vault)
 - [Mettre à jour Bobine](#mettre-à-jour-bobine)
 - [Désinstaller Bobine](#désinstaller-bobine)
 - [La structure du projet](#la-structure-du-projet)
@@ -281,6 +282,16 @@ cd ~/Bobine        # le dossier de ton vault (l'emplacement que tu as choisi)
 
 
 </details>
+
+## Vérifier l'état de ton vault
+
+Une seule commande, depuis ton dossier Bobine, pour savoir si tout tourne :
+
+```
+./statut.sh
+```
+
+Elle affiche le nom et le dossier du vault, l'état du réveil (actif, inactif ou non installé), la dernière relève, le nombre de fiches indexées et de résumés en attente, la présence de la clé des résumés (oui ou non, jamais sa valeur), les derniers échecs de `journal.json` (jetons masqués) et le chemin de `logs/watch.log`. Elle ne modifie rien : aucun fichier n'est créé ni changé. Pour un autre dossier : `./statut.sh --vault ~/Bobine`. La langue suit `LANGUE_INTERFACE` dans `config.env`.
 
 ## Mettre à jour Bobine
 

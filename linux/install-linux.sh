@@ -546,7 +546,7 @@ else
   for f in ingest.py filtre.py enrichir.py generate_page.py graphe.py \
            watch-linux.sh inbox_server.py page_server.py demander.py activer-page-web.sh install-linux.sh desinstaller-linux.sh \
            page-locale.sh activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh \
-           requirements.txt config.example.env filtres.exemple.yaml \
+           statut.py statut.sh requirements.txt config.example.env filtres.exemple.yaml \
            LICENSE; do
     installer_fichier "$f"
   done
@@ -588,7 +588,7 @@ SCRIPT_DIR="$(pwd)"
 mkdir -p logs
 [ -f inbox.txt ] || touch inbox.txt
 chmod +x watch-linux.sh inbox_server.py page_server.py activer-page-web.sh desinstaller-linux.sh \
-  activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh 2>/dev/null || true
+  activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh statut.sh 2>/dev/null || true
 
 # Une petite page d'accueil (elle sera remplacée toute seule au premier vrai passage).
 if [ ! -f "vault.html" ] && [ "${LANGUE_INTERFACE:-en}" != fr ]; then

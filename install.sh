@@ -542,7 +542,7 @@ else
   fi
   for f in ingest.py enrichir.py generate_page.py graphe.py filtre.py page_server.py demander.py watch.sh install.sh \
            desinstaller.sh page-locale.sh activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh \
-           requirements.txt config.example.env filtres.exemple.yaml \
+           statut.py statut.sh requirements.txt config.example.env filtres.exemple.yaml \
            LICENSE; do
     installer_fichier "$f"
   done
@@ -577,7 +577,7 @@ else
 fi
 cd "$CIBLE" || exit 1
 SCRIPT_DIR="$(pwd)"
-chmod 755 activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh 2>/dev/null || true
+chmod 755 activer-demander.sh desactiver-demander.sh ouvrir-ma-page.sh statut.sh 2>/dev/null || true
 
 # ----------------------------------------------------- petits plus (macOS)
 # Double-clic pour désinstaller : ce fichier naît ici même — macOS ne le bloquera jamais.
