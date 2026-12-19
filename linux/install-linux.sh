@@ -402,7 +402,7 @@ fi
 ok "$(T "Python : $PY ($("$PY" -V 2>&1))" "Python: $PY ($("$PY" -V 2>&1))")"
 if ! "$PY" -c 'import ensurepip' >/dev/null 2>&1; then
   PAQUET_VENV="$("$PY" -c 'import sys; print("python%d.%d-venv" % sys.version_info[:2])' 2>/dev/null || echo python3-venv)"
-  avis "$(T "Python est là, mais son module « venv » est incomplet (paquet système manquant)." "Python is there, but its “venv” module is incomplete (system package missing).")"
+  avis "$(T "Python est là, mais son module « venv » est incomplet (paquet système manquant)." "Python is there, but its \"venv\" module is incomplete (system package missing).")"
   note "$(T "Installe-le d'abord, puis relance :   sudo apt install $PAQUET_VENV" "Install it first, then run again:   sudo apt install $PAQUET_VENV")"
   exit 1
 fi
@@ -462,7 +462,7 @@ while [ -z "$CIBLE" ]; do
     break
   fi
   if ! mkdir -p "$CIBLE" 2>/dev/null; then
-    avis "$(T "Impossible de créer « $(affiche "$CIBLE") » (droits ?)." "Cannot create “$(affiche "$CIBLE")” (permissions?).")"
+    avis "$(T "Impossible de créer « $(affiche "$CIBLE") » (droits ?)." "Cannot create \"$(affiche "$CIBLE")\" (permissions?).")"
     REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
     CIBLE=""; continue
   fi
@@ -498,17 +498,17 @@ installer_fichier() {  # $1 = chemin relatif au dépôt
   [ -f "$source" ] || return 0
   if [ "$GARDE" = "maj" ]; then
     if [ -L "$destination" ]; then
-      avis "$(T "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour." "“$1” is a symbolic link on your side: kept as is, not updated.")"
+      avis "$(T "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a symbolic link on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -d "$destination" ]; then
-      avis "$(T "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour." "“$1” is a folder on your side: kept as is, not updated.")"
+      avis "$(T "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a folder on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -f "$destination" ]; then
       if identiques "$source" "$destination"; then return 0; fi
       if ! mkdir -p "$(dirname "$SAUVEGARDE/$1")" || ! cp -p "$destination" "$SAUVEGARDE/$1"; then
-        avis "$(T "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour." "Cannot back up “$1”: it is kept as is, not updated.")"
+        avis "$(T "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour." "Cannot back up \"$1\": it is kept as is, not updated.")"
         return 0
       fi
       SAUVES=$((SAUVES + 1))
@@ -699,7 +699,7 @@ API_MODEL=gpt-4o-mini"
       CLE="$(secret "$(T "Colle ta clé OpenRouter (openrouter.ai)" "Paste your OpenRouter key (openrouter.ai)")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
       if [ -n "$CLE" ]; then
-        MODELE="$(question "$(T "Identifiant du modèle (bouton « copier » sur la page du modèle)" "Model identifier (the “copy” button on the model's page)")" "")"
+        MODELE="$(question "$(T "Identifiant du modèle (bouton « copier » sur la page du modèle)" "Model identifier (the \"copy\" button on the model's page)")" "")"
         API_BLOC="OPENROUTER_API_KEY=$CLE"
         [ -n "$MODELE" ] && API_BLOC="$API_BLOC
 API_MODEL=$MODELE"
@@ -739,19 +739,19 @@ fi
 # Jamais écrasé : s'il existe déjà, on le garde tel quel.
 if [ ! -f "Mon profil.txt" ]; then
   note "$(T "Bobine peut te dire ce que chaque vidéo t'apporte. Pour ça, décris-toi en une ou deux phrases." "Bobine can tell you what each video brings you. To do that, describe yourself in a sentence or two.")"
-  note "$(T "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)" "(optional: press Enter to skip; you can do it later in “Mon profil.txt”)")"
+  note "$(T "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)" "(optional: press Enter to skip; you can do it later in \"Mon profil.txt\")")"
   PROFIL="$(question "$(T "Qui es-tu, et que cherches-tu dans tes vidéos ?" "Who are you, and what are you looking for in your videos?")" "")"
   {
     echo "$(T "# Ton profil Bobine (facultatif)." "# Your Bobine profile (optional).")"
     echo "$(T "# Écris quelques lignes sur toi : ce que tu fais, ce que tu cherches dans tes vidéos." "# Write a few lines about yourself: what you do, what you look for in your videos.")"
-    echo "$(T "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche." "# Bobine uses it for the "For you" block of each note.")"
+    echo "$(T "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche." "# Bobine uses it for the \"For you\" block of each note.")"
     echo "$(T "# Les lignes qui commencent par # sont des explications : elles ne sont jamais lues." "# Lines starting with # are explanations: they are never read.")"
     echo "$(T "# Ce texte est envoyé à ton service d'IA avec les demandes de résumé : évite les informations sensibles." "# This text is sent to your AI service with the summary requests: avoid sensitive information.")"
     echo
     if [ -n "$PROFIL" ]; then printf '%s\n' "$PROFIL"; fi
   } > "Mon profil.txt"
   chmod 600 "Mon profil.txt"
-  if [ -n "$PROFIL" ]; then ok "$(T "Profil enregistré (Mon profil.txt)" "Profile saved (Mon profil.txt)")"; else note "$(T "Pas de profil pour l'instant : « Mon profil.txt » t'attend." "No profile for now: “Mon profil.txt” is waiting for you.")"; fi
+  if [ -n "$PROFIL" ]; then ok "$(T "Profil enregistré (Mon profil.txt)" "Profile saved (Mon profil.txt)")"; else note "$(T "Pas de profil pour l'instant : « Mon profil.txt » t'attend." "No profile for now: \"Mon profil.txt\" is waiting for you.")"; fi
 else
   ok "$(T "Profil conservé (Mon profil.txt)" "Profile kept (Mon profil.txt)")"
 fi
@@ -936,10 +936,10 @@ fi
 
 # Bonus : Crush (lecture des fiches dans le terminal)
 if command -v crush >/dev/null 2>&1; then
-  ok "$(T "Crush est déjà installé ✓ (lance « crush » dans ce dossier pour interroger tes fiches)" "Crush is already installed ✓ (run “crush” in this folder to query your notes)")"
+  ok "$(T "Crush est déjà installé ✓ (lance « crush » dans ce dossier pour interroger tes fiches)" "Crush is already installed ✓ (run \"crush\" in this folder to query your notes)")"
 else
   note "$(T "Bonus (facultatif) : Crush, un assistant IA pour le terminal $D il lit tes" "Bonus (optional): Crush, an AI assistant for the terminal. It reads your")"
-  note "$(T "fiches quand tu le lances ici. Installation : voir README.md, « Crush »." "notes when you launch it here. Installation: see README.md, “Crush”.")"
+  note "$(T "fiches quand tu le lances ici. Installation : voir README.md, « Crush »." "notes when you launch it here. Installation: see README.md, \"Crush\".")"
 fi
 
 # On prépare .crushrc : lu automatiquement quand on lance « crush » dans ce dossier.
@@ -947,7 +947,7 @@ if [ -f .crushrc ]; then
   cp .crushrc ".crushrc.bak-$(date '+%Y%m%d-%H%M%S')" 2>/dev/null && note "$(T "Ancien .crushrc sauvegardé (.crushrc.bak-…)" "Previous .crushrc backed up (.crushrc.bak-…)")"
 fi
 {
-  echo "$(T "# Bobine $D réglages de Crush pour ce dossier (lus automatiquement par « crush »)." "# Bobine: Crush settings for this folder (read automatically by "crush").")"
+  echo "$(T "# Bobine $D réglages de Crush pour ce dossier (lus automatiquement par « crush »)." "# Bobine: Crush settings for this folder (read automatically by \"crush\").")"
   case "${API_BLOC:-}" in
     *DEEPSEEK_API_KEY=*)
       CLE_CRUSH="$(printf '%s\n' "$API_BLOC" | grep -m1 '^DEEPSEEK_API_KEY=' | cut -d= -f2-)"
@@ -1057,7 +1057,7 @@ if [ "${DEMANDER_ACTIF:-non}" = oui ]; then
 else
   printf "%s\n" "$(T "   4. Ta page : ${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html  (et graph.html)" "   4. Your page: ${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html  (and graph.html)")"
 fi
-printf "%s\n" "$(T "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens »." "   5. (Option) Links over HTTP: see README.md, “Le serveur de liens”.")"
+printf "%s\n" "$(T "   5. (Option) Les liens par HTTP : voir README.md, « Le serveur de liens »." "   5. (Option) Links over HTTP: see README.md, \"Le serveur de liens\".")"
 printf "%s\n" "$(T "      Extension Chromium : ./activer-page-web.sh ton-domaine.tld affiche la ligne à coller." "      Chromium extension: ./activer-page-web.sh your-domain.tld prints the line to paste.")"
 printf "%s\n" "$(T "   6. Un jour, pour arrêter Bobine sans supprimer tes fichiers :  ./desinstaller-linux.sh" "   6. One day, to stop Bobine without deleting your files:  ./desinstaller-linux.sh")"
 if [ -z "$GARDE" ] || [ "$GARDE" = "maj" ]; then

@@ -288,7 +288,7 @@ creer_app_ma_page() {
   local app="$SCRIPT_DIR/Ma page.app" temp
   if [ -e "$app" ] || [ -L "$app" ]; then
     if app_ma_page_est_a_nous; then return 0; fi
-    note "$(T "Ton « Ma page » personnel est conservé." "Your own “Ma page” is kept.")"
+    note "$(T "Ton « Ma page » personnel est conservé." "Your own \"Ma page\" is kept.")"
     return 1
   fi
   command -v "$OSACOMPILE" >/dev/null 2>&1 || return 1
@@ -324,7 +324,7 @@ installer_raccourci() {
     ecrire_raccourci_page retirer >/dev/null 2>&1 || true
     return 0
   fi
-  ecrire_raccourci_page "$1" || note "$(T "Ton raccourci « Ma page » personnel est conservé." "Your own “Ma page” shortcut is kept.")"
+  ecrire_raccourci_page "$1" || note "$(T "Ton raccourci « Ma page » personnel est conservé." "Your own \"Ma page\" shortcut is kept.")"
 }
 
 # ------------------------------------------------------------ service de la page
@@ -519,7 +519,7 @@ desactiver_demander() {
 annoncer_activation() {  # $1 = code retour d'activer_demander
   case "$1" in
     0)
-      ok "$(T "Demander est activé. Ouvre « Ma page »." "Demander is turned on. Open “Ma page”.")"
+      ok "$(T "Demander est activé. Ouvre « Ma page »." "Demander is turned on. Open \"Ma page\".")"
       note "$(T "Ta page s'ouvre sur ce Mac uniquement : $ADRESSE_PAGE_LOCALE" "Your page opens on this Mac only: $ADRESSE_PAGE_LOCALE")"
       if ! cle_api_configuree; then
         note "$(T "Pas encore de clé API : le chat te proposera d'en ajouter une (dans config.env)." "No API key yet: the chat will offer to add one (in config.env).")"
@@ -527,7 +527,7 @@ annoncer_activation() {  # $1 = code retour d'activer_demander
       fi ;;
     1)
       avis "$(T "Demander est activé, mais ta page locale n'a pas démarré." "Demander is turned on, but your local page did not start.")"
-      note "$(T "« Ma page » ouvre ta bibliothèque, sans Demander. Pour réessayer : double-clique « Activer Demander »." "“Ma page” opens your library, without Demander. To retry: double-click “Activer Demander”.")" ;;
+      note "$(T "« Ma page » ouvre ta bibliothèque, sans Demander. Pour réessayer : double-clique « Activer Demander »." "\"Ma page\" opens your library, without Demander. To retry: double-click \"Activer Demander\".")" ;;
     *)
       note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac
@@ -536,8 +536,8 @@ annoncer_activation() {  # $1 = code retour d'activer_demander
 annoncer_desactivation() {  # $1 = code retour de desactiver_demander
   case "$1" in
     0|1)
-      ok "$(T "Demander est désactivé. « Ma page » ouvre ta bibliothèque, sans Demander." "Demander is turned off. “Ma page” opens your library, without Demander.")"
-      note "$(T "Aucune donnée n'a été supprimée. Pour le réactiver : double-clique « Activer Demander »." "No data was deleted. To turn it back on: double-click “Activer Demander”.")" ;;
+      ok "$(T "Demander est désactivé. « Ma page » ouvre ta bibliothèque, sans Demander." "Demander is turned off. \"Ma page\" opens your library, without Demander.")"
+      note "$(T "Aucune donnée n'a été supprimée. Pour le réactiver : double-clique « Activer Demander »." "No data was deleted. To turn it back on: double-click \"Activer Demander\".")" ;;
     *)
       note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac

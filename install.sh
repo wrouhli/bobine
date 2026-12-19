@@ -440,7 +440,7 @@ while [ -z "$CIBLE" ]; do
     fi
     if [ "$COLLISION" = "0" ]; then
       COLLISION=1
-      avis "$(T "« $(affiche "$CIBLE") » c'est le dossier que tu viens de télécharger $D à la fin, tu pourras le supprimer." "“$(affiche "$CIBLE")” is the folder you just downloaded. At the end, you will be able to delete it.")"
+      avis "$(T "« $(affiche "$CIBLE") » c'est le dossier que tu viens de télécharger $D à la fin, tu pourras le supprimer." "\"$(affiche "$CIBLE")\" is the folder you just downloaded. At the end, you will be able to delete it.")"
       note "$(T "Choisis un autre emplacement (ex. ~/MonBobine), ou appuie sur Entrée pour le garder ici tel quel." "Choose another location (e.g. ~/MyBobine), or press Enter to keep it here as it is.")"
       REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "")"
       CIBLE=""; continue
@@ -457,7 +457,7 @@ while [ -z "$CIBLE" ]; do
       CIBLE=""; continue ;;
   esac
   if ! mkdir -p "$CIBLE" 2>/dev/null; then
-    avis "$(T "Impossible de créer « $(affiche "$CIBLE") »." "Cannot create “$(affiche "$CIBLE")”.")"
+    avis "$(T "Impossible de créer « $(affiche "$CIBLE") »." "Cannot create \"$(affiche "$CIBLE")\".")"
     REP="$(question "$(T "Emplacement de ton vault" "Location of your vault")" "$(affiche "$DEFAUT_CIBLE")")"
     CIBLE=""; continue
   fi
@@ -493,17 +493,17 @@ installer_fichier() {  # $1 = chemin relatif au dépôt
   [ -f "$source" ] || return 0
   if [ "$GARDE" = "maj" ]; then
     if [ -L "$destination" ]; then
-      avis "$(T "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour." "“$1” is a symbolic link on your side: kept as is, not updated.")"
+      avis "$(T "« $1 » est un lien symbolique chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a symbolic link on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -d "$destination" ]; then
-      avis "$(T "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour." "“$1” is a folder on your side: kept as is, not updated.")"
+      avis "$(T "« $1 » est un dossier chez toi : gardé tel quel, pas mis à jour." "\"$1\" is a folder on your side: kept as is, not updated.")"
       return 0
     fi
     if [ -f "$destination" ]; then
       if identiques "$source" "$destination"; then return 0; fi
       if ! mkdir -p "$(dirname "$SAUVEGARDE/$1")" || ! cp -p "$destination" "$SAUVEGARDE/$1"; then
-        avis "$(T "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour." "Cannot back up “$1”: it is kept as is, not updated.")"
+        avis "$(T "Impossible de sauvegarder « $1 » : il est gardé tel quel, pas mis à jour." "Cannot back up \"$1\": it is kept as is, not updated.")"
         return 0
       fi
       SAUVES=$((SAUVES + 1))
@@ -776,7 +776,7 @@ API_MODEL=gpt-4o-mini"
       CLE="$(secret "$(T "Colle ta clé OpenRouter (openrouter.ai)" "Paste your OpenRouter key (openrouter.ai)")")"
       CLE="$(printf '%s' "$CLE" | tr -d '[:space:]')"
       if [ -n "$CLE" ]; then
-        MODELE="$(question "$(T "Identifiant du modèle (bouton « copier » sur la page du modèle)" "Model identifier (the “copy” button on the model's page)")" "")"
+        MODELE="$(question "$(T "Identifiant du modèle (bouton « copier » sur la page du modèle)" "Model identifier (the \"copy\" button on the model's page)")" "")"
         API_BLOC="OPENROUTER_API_KEY=$CLE"
         [ -n "$MODELE" ] && API_BLOC="$API_BLOC
 API_MODEL=$MODELE"
@@ -819,19 +819,19 @@ fi
 # Jamais écrasé : s'il existe déjà, on le garde tel quel.
 if [ ! -f "Mon profil.txt" ]; then
   note "$(T "Bobine peut te dire ce que chaque vidéo t'apporte. Pour ça, décris-toi en une ou deux phrases." "Bobine can tell you what each video brings you. To do that, describe yourself in a sentence or two.")"
-  note "$(T "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)" "(optional: press Enter to skip; you can do it later in “Mon profil.txt”)")"
+  note "$(T "(facultatif : appuie sur Entrée pour passer ; tu pourras le faire plus tard dans « Mon profil.txt »)" "(optional: press Enter to skip; you can do it later in \"Mon profil.txt\")")"
   PROFIL="$(question "$(T "Qui es-tu, et que cherches-tu dans tes vidéos ?" "Who are you, and what are you looking for in your videos?")" "")"
   {
     echo "$(T "# Ton profil Bobine (facultatif)." "# Your Bobine profile (optional).")"
     echo "$(T "# Écris quelques lignes sur toi : ce que tu fais, ce que tu cherches dans tes vidéos." "# Write a few lines about yourself: what you do, what you look for in your videos.")"
-    echo "$(T "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche." "# Bobine uses it for the "For you" block of each note.")"
+    echo "$(T "# Bobine s'en sert pour le bloc « Pour toi » de chaque fiche." "# Bobine uses it for the \"For you\" block of each note.")"
     echo "$(T "# Les lignes qui commencent par # sont des explications : elles ne sont jamais lues." "# Lines starting with # are explanations: they are never read.")"
     echo "$(T "# Ce texte est envoyé à ton service d'IA avec les demandes de résumé : évite les informations sensibles." "# This text is sent to your AI service with the summary requests: avoid sensitive information.")"
     echo
     if [ -n "$PROFIL" ]; then printf '%s\n' "$PROFIL"; fi
   } > "Mon profil.txt"
   chmod 600 "Mon profil.txt"
-  if [ -n "$PROFIL" ]; then ok "$(T "Profil enregistré (Mon profil.txt)" "Profile saved (Mon profil.txt)")"; else note "$(T "Pas de profil pour l'instant : « Mon profil.txt » t'attend." "No profile for now: “Mon profil.txt” is waiting for you.")"; fi
+  if [ -n "$PROFIL" ]; then ok "$(T "Profil enregistré (Mon profil.txt)" "Profile saved (Mon profil.txt)")"; else note "$(T "Pas de profil pour l'instant : « Mon profil.txt » t'attend." "No profile for now: \"Mon profil.txt\" is waiting for you.")"; fi
 else
   ok "$(T "Profil conservé (Mon profil.txt)" "Profile kept (Mon profil.txt)")"
 fi
@@ -973,7 +973,7 @@ fi
 etape "$(T "7/7 $D Bonus : interroge ton vault (Crush)" "7/7 - Bonus: query your vault (Crush)")"
 note "$(T "Crush, c'est un assistant IA qui vit dans le Terminal : léger, open source, sans compte à créer." "Crush is an AI assistant that lives in the Terminal: lightweight, open source, no account to create.")"
 note "$(T "Il utilise la même clé API que tes résumés $D et lancé dans ton vault, il lit tes fiches pour répondre." "It uses the same API key as your summaries, and when launched in your vault it reads your notes to answer.")"
-note "$(T "Exemple : « Quelles vidéos parlent de cuisine ? »" "Example: “Which videos are about cooking?”")"
+note "$(T "Exemple : « Quelles vidéos parlent de cuisine ? »" "Example: \"Which videos are about cooking?\"")"
 
 CRUSH_PRET="non"
 if command -v crush >/dev/null 2>&1; then
@@ -1002,7 +1002,7 @@ if [ -f .crushrc ]; then
   cp .crushrc ".crushrc.bak-$(date '+%Y%m%d-%H%M%S')" 2>/dev/null && note "$(T "Ancien .crushrc sauvegardé (.crushrc.bak-…)" "Previous .crushrc backed up (.crushrc.bak-…)")"
 fi
 {
-  echo "$(T "# Bobine $D réglages de Crush pour ce dossier (lus automatiquement par « crush »)." "# Bobine: Crush settings for this folder (read automatically by "crush").")"
+  echo "$(T "# Bobine $D réglages de Crush pour ce dossier (lus automatiquement par « crush »)." "# Bobine: Crush settings for this folder (read automatically by \"crush\").")"
   case "${API_BLOC:-}" in
     *DEEPSEEK_API_KEY=*)
       CLE_CRUSH="$(printf '%s\n' "$API_BLOC" | grep -m1 '^DEEPSEEK_API_KEY=' | cut -d= -f2-)"
@@ -1063,7 +1063,7 @@ fi
 # Dernière question : rien n'est imposé. Le défaut reprend l'ancien choix.
 etape "$(T "Pour finir : Demander" "Last: Demander")"
 note "$(T "Demander : pose des questions à l'IA sur tes vidéos et modifie ton profil, depuis ta page." "Demander: ask the AI questions about your videos and edit your profile, from your page.")"
-note "$(T "Tu pourras changer d'avis à tout moment (double-clic sur « Activer Demander » ou « Désactiver Demander »)." "You can change your mind at any time (double-click “Activer Demander” or “Désactiver Demander”).")"
+note "$(T "Tu pourras changer d'avis à tout moment (double-clic sur « Activer Demander » ou « Désactiver Demander »)." "You can change your mind at any time (double-click \"Activer Demander\" or \"Désactiver Demander\").")"
 DEFAUT_DEMANDER="o"
 DEMANDER_ACTIF="non"
 if [ "$(lire_demander)" = non ]; then DEFAUT_DEMANDER="n"; fi
@@ -1074,7 +1074,7 @@ if confirmer "$(T "Activer Demander (poser des questions à l'IA depuis ta page)
   if [ "$rc_demander" -eq 0 ]; then DEMANDER_ACTIF="oui"; fi
   case "$rc_demander" in
     0) DEMANDER_ETAT="$(T "oui" "yes")" ;;
-    1) DEMANDER_ETAT="$(T "oui (ta page locale n'a pas démarré : double-clique « Activer Demander » pour réessayer)" "yes (your local page did not start: double-click “Activer Demander” to retry)")" ;;
+    1) DEMANDER_ETAT="$(T "oui (ta page locale n'a pas démarré : double-clique « Activer Demander » pour réessayer)" "yes (your local page did not start: double-click \"Activer Demander\" to retry)")" ;;
     *) DEMANDER_ETAT="$(T "non modifié (config.env n'a pas pu être mis à jour)" "unchanged (config.env could not be updated)")" ;;
   esac
 else
@@ -1084,8 +1084,8 @@ else
     DEMANDER_ETAT="$(T "non modifié (config.env n'a pas pu être mis à jour)" "unchanged (config.env could not be updated)")"
   else
     DEMANDER_ETAT="$(T "non" "no")"
-    ok "$(T "D'accord : Demander n'est pas activé. « Ma page » ouvre ta bibliothèque." "OK: Demander is not turned on. “Ma page” opens your library.")"
-    note "$(T "Pour l'activer plus tard : double-clique « Activer Demander » dans ton dossier Bobine." "To turn it on later: double-click “Activer Demander” in your Bobine folder.")"
+    ok "$(T "D'accord : Demander n'est pas activé. « Ma page » ouvre ta bibliothèque." "OK: Demander is not turned on. \"Ma page\" opens your library.")"
+    note "$(T "Pour l'activer plus tard : double-clique « Activer Demander » dans ton dossier Bobine." "To turn it on later: double-click \"Activer Demander\" in your Bobine folder.")"
   fi
 fi
 
@@ -1106,12 +1106,12 @@ printf "%s\n" "$(T "   Assistant Crush : $(oui_non "$CRUSH_PRET")" "   Crush ass
 printf "%s\n" "$(T "   Demander        : $DEMANDER_ETAT" "   Demander        : $DEMANDER_ETAT")"
 echo
 printf "   ${GRAS}%s${FIN}\n" "$(T "Et maintenant ?" "Now what?")"
-printf "%s\n" "$(T "   1. Crée le raccourci iPhone « Send to Bobine » $D recette pas-à-pas sur la page du projet" "   1. Create the iPhone shortcut “Send to Bobine”: step-by-step recipe on the project page")"
+printf "%s\n" "$(T "   1. Crée le raccourci iPhone « Send to Bobine » $D recette pas-à-pas sur la page du projet" "   1. Create the iPhone shortcut \"Send to Bobine\": step-by-step recipe on the project page")"
 printf "%s\n" "$(T "   2. Partage une vidéo de test, puis surveille :  $SCRIPT_DIR/logs/watch.log" "   2. Share a test video, then watch:  $SCRIPT_DIR/logs/watch.log")"
 if [ "${DEMANDER_ACTIF:-non}" = oui ]; then
-  printf "%s\n" "$(T "   3. Ta page : double-clique « Ma page » (http://127.0.0.1:8786/, ce Mac uniquement)" "   3. Your page: double-click “Ma page” (http://127.0.0.1:8786/, this Mac only)")"
+  printf "%s\n" "$(T "   3. Ta page : double-clique « Ma page » (http://127.0.0.1:8786/, ce Mac uniquement)" "   3. Your page: double-click \"Ma page\" (http://127.0.0.1:8786/, this Mac only)")"
 else
-  printf "%s\n" "$(T "   3. Ta page : double-clique « Ma page » (${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html)" "   3. Your page: double-click “Ma page” (${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html)")"
+  printf "%s\n" "$(T "   3. Ta page : double-clique « Ma page » (${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html)" "   3. Your page: double-click \"Ma page\" (${VAULT_EFFECTIF:-$SCRIPT_DIR}/vault.html)")"
 fi
 printf "%s\n" "$(T "   4. Un jour, pour arrêter Bobine sans supprimer tes fichiers :  ./desinstaller.sh  (dans le dossier de ton vault)" "   4. One day, to stop Bobine without deleting your files:  ./desinstaller.sh  (in your vault folder)")"
 if [ "$SYNC" = "oui" ]; then
