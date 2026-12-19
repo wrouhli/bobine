@@ -1340,7 +1340,9 @@ class InstallationSafety(unittest.TestCase):
                     path = edition / script
                     self.assertTrue(path.is_file())
                     if script != "page-locale.sh":  # chargé (source), jamais lancé
-                        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o755)
+                        # Bit propriétaire seul : git ne garde que lui (100755), le
+                        # umask du clone décide du reste (0o775 sous umask 002).
+                        self.assertTrue(path.stat().st_mode & stat.S_IXUSR, script)
                     result = subprocess.run([shutil.which("bash"), "-n", str(path)],
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
