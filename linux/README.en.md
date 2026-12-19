@@ -217,7 +217,7 @@ Copy the new version to the server (`scp -r linux/ my-server:~/bobine-new`), the
 
 - **Nothing happens** → `tail -50 ~/Bobine/logs/watch.log`; check the inbox (`ls -la ~/Bobine/inbox.txt`) and the timer (`systemctl --user list-timers`).
 - **Summaries don't come through** → no API key in `config.env` (optional; check with `.venv/bin/python enrichir.py --dry-run`). With a key, cards stay "(summary pending)" and `logs/watch.log` shows the provider's message (key refused, no credit, retired model: set `API_MODEL=…`). Bobine retries at every run and calls `NOTIF_CMD` if it lasts about an hour.
-- **Summaries in English** → add `LANGUE_RESUMES=en` to `config.env` (pages and messages stay in French).
+- **Summaries in English** → add `LANGUE_RESUMES=en` to `config.env` (the interface language is separate: `LANGUE_INTERFACE=en` by default, `fr` for French; the installer first asks `Language / Langue [EN]`).
 - **systemd --user unavailable** → use the cron line above.
 - **Dependency install fails** → `logs/install.log`; on small machines, some package builds need a system package (`sudo apt install build-essential python3-dev`).
 
