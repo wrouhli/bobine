@@ -22,6 +22,17 @@ declare -F ok >/dev/null 2>&1 || ok() { printf '  ✓ %s\n' "$1"; }
 declare -F note >/dev/null 2>&1 || note() { printf '  %s\n' "$1"; }
 declare -F avis >/dev/null 2>&1 || avis() { printf '  ⚠  %s\n' "$1"; }
 
+# Langue : celle de l'appelant s'il la connaît déjà (install choisit la sienne), sinon
+# LANGUE_INTERFACE de l'environnement ou de config.env (lu comme du texte), sinon en.
+# T "texte fr" "texte en" affiche la langue choisie.
+if ! declare -F T >/dev/null 2>&1; then
+  if [ -z "${LANGUE_INTERFACE:-}" ] && [ -f "${SCRIPT_DIR:-.}/config.env" ]; then
+    LANGUE_INTERFACE="$(grep -m1 '^LANGUE_INTERFACE=' "${SCRIPT_DIR:-.}/config.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
+  fi
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+  export LANGUE_INTERFACE
+fi
+
 ADRESSE_PAGE_LOCALE="http://127.0.0.1:8786/"
 UNITES_UTILISATEUR="$HOME/.config/systemd/user"
 UNITE_PAGE="$UNITES_UTILISATEUR/bobine-page.service"
@@ -115,7 +126,10 @@ try:
     if lignes and not lignes[-1].endswith("\n"):
         lignes[-1] += "\n"
     if not place:
-        lignes.append("# Demander (questions à l'IA et profil modifiable depuis ta page) : oui ou non.\n")
+        if os.environ.get("LANGUE_INTERFACE") == "fr":
+            lignes.append("# Demander (questions à l'IA et profil modifiable depuis ta page) : oui ou non.\n")
+        else:
+            lignes.append("# Demander (AI questions and editable profile from your page): oui or non.\n")
         lignes.append("DEMANDER=" + valeur + "\n")
     nouveau = ""
     if mode == "mot-de-passe":
@@ -155,7 +169,7 @@ except (OSError, ValueError):
     sys.exit(1)
 PYTHON
 )" || {
-    avis "Impossible de modifier config.env en sécurité (lien, dossier ou fichier protégé) : rien n'a été modifié."
+    avis "$(T "Impossible de modifier config.env en sécurité (lien, dossier ou fichier protégé) : rien n'a été modifié." "Cannot safely modify config.env (link, folder or protected file): nothing was changed.")"
     return 1
   }
   # shellcheck disable=SC2034  # lu par l'édition Linux (mot de passe créé)
@@ -194,14 +208,14 @@ preparer_page() {
   if [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then python_page="$SCRIPT_DIR/.venv/bin/python"; fi
   VAULT_EFFECTIF="$(resoudre_vault_effectif)" || {
     VAULT_EFFECTIF=""
-    avis "VAULT illisible ou ambigu dans config.env : la page et son service sont conservés."
+    avis "$(T "VAULT illisible ou ambigu dans config.env : la page et son service sont conservés." "VAULT is unreadable or ambiguous in config.env: the page and its service are kept.")"
     return 1
   }
   mkdir -p "$SCRIPT_DIR/logs" || return 1
   if "$python_page" "$SCRIPT_DIR/generate_page.py" --vault "$VAULT_EFFECTIF" > "$SCRIPT_DIR/logs/page-generation.log" 2>&1; then
-    ok "Page régénérée localement (sans appel d'IA)."
+    ok "$(T "Page régénérée localement (sans appel d'IA)." "Page regenerated locally (no AI call).")"
   else
-    avis "La génération de la page a échoué : détails dans logs/page-generation.log."
+    avis "$(T "La génération de la page a échoué : détails dans logs/page-generation.log." "Generating the page failed: details in logs/page-generation.log.")"
     return 1
   fi
 }
@@ -396,18 +410,18 @@ installer_service_page() {
   local reel python_page cree=non
   reel="$(cd "$SCRIPT_DIR" && pwd -P)" || return 1
   if [ ! -f "$reel/page_server.py" ]; then
-    avis "page_server.py est introuvable dans ce dossier : relance l'installation de Bobine."
+    avis "$(T "page_server.py est introuvable dans ce dossier : relance l'installation de Bobine." "page_server.py is missing from this folder: run the Bobine installer again.")"
     return 1
   fi
   if ! systemd_disponible; then
-    avis "Ce serveur ne permet pas de lancer ta page en arrière-plan : rien n'a été installé."
-    note "Tu peux la lancer à la main :  cd $(printf '%q' "$reel") && python3 page_server.py --vault ."
+    avis "$(T "Ce serveur ne permet pas de lancer ta page en arrière-plan : rien n'a été installé." "This server cannot run your page in the background: nothing was installed.")"
+    note "$(T "Tu peux la lancer à la main :  cd $(printf '%q' "$reel") && python3 page_server.py --vault ." "You can start it by hand:  cd $(printf '%q' "$reel") && python3 page_server.py --vault .")"
     ecrire_demander oui mot-de-passe >/dev/null || true
     return 1
   fi
   if [ -e "$UNITE_PAGE" ] || [ -L "$UNITE_PAGE" ]; then
     if ! unite_page_appartient "$UNITE_PAGE"; then
-      avis "Une page Bobine existe pour un autre dossier ou a été personnalisée : elle est conservée."
+      avis "$(T "Une page Bobine existe pour un autre dossier ou a été personnalisée : elle est conservée." "A Bobine page exists for another folder or was customized: it is kept.")"
       return 1
     fi
     ecrire_demander oui mot-de-passe || return 1
@@ -415,15 +429,15 @@ installer_service_page() {
     systemctl --user restart bobine-page.service 2>/dev/null || true
   else
     if [ "$(systemctl --user show -p LoadState --value bobine-page.service 2>/dev/null)" = loaded ]; then
-      avis "Une page Bobine est déjà installée ailleurs sur ce serveur : elle est conservée."
+      avis "$(T "Une page Bobine est déjà installée ailleurs sur ce serveur : elle est conservée." "A Bobine page is already installed elsewhere on this server: it is kept.")"
       return 1
     fi
     if [ -e "$UNITE_TUNNEL" ] || [ -L "$UNITE_TUNNEL" ]; then
-      avis "Un accès web Bobine existe déjà sans page reconnue : rien n'est installé."
+      avis "$(T "Un accès web Bobine existe déjà sans page reconnue : rien n'est installé." "A Bobine web access already exists without a recognized page: nothing is installed.")"
       return 1
     fi
     if ! port_page_libre; then
-      avis "Une autre application utilise déjà l'adresse de ta page (127.0.0.1:8786) : rien n'est remplacé."
+      avis "$(T "Une autre application utilise déjà l'adresse de ta page (127.0.0.1:8786) : rien n'est remplacé." "Another application already uses your page's address (127.0.0.1:8786): nothing is replaced.")"
       return 1
     fi
     python_page="$reel/.venv/bin/python"
@@ -434,7 +448,7 @@ installer_service_page() {
     esac
     ecrire_demander oui mot-de-passe || return 1
     if ! ecrire_unite_page "$reel" "$python_page"; then
-      avis "Le service de ta page n'a pas pu être écrit : rien n'est installé."
+      avis "$(T "Le service de ta page n'a pas pu être écrit : rien n'est installé." "The service for your page could not be written: nothing is installed.")"
       return 1
     fi
     cree=oui
@@ -448,7 +462,7 @@ installer_service_page() {
     rm -f "$UNITE_PAGE"
     systemctl --user daemon-reload 2>/dev/null || true
   fi
-  avis "Ta page n'a pas démarré. Pour comprendre :  journalctl --user -u bobine-page -n 20"
+  avis "$(T "Ta page n'a pas démarré. Pour comprendre :  journalctl --user -u bobine-page -n 20" "Your page did not start. To find out why:  journalctl --user -u bobine-page -n 20")"
   return 1
 }
 
@@ -456,13 +470,13 @@ annoncer_adresse() {
   local origine
   origine="$(lire_reglage PAGE_ORIGIN 2>/dev/null)" || origine=""
   if [ -n "$origine" ]; then
-    note "Ta page : $origine"
+    note "$(T "Ta page : $origine" "Your page: $origine")"
   else
-    note "Sur ce serveur : $ADRESSE_PAGE_LOCALE"
-    note "Depuis ton ordinateur :  ssh -L 8786:127.0.0.1:8786 $(id -un 2>/dev/null || echo toi)@ton-serveur"
-    note "puis ouvre $ADRESSE_PAGE_LOCALE dans ton navigateur."
+    note "$(T "Sur ce serveur : $ADRESSE_PAGE_LOCALE" "On this server: $ADRESSE_PAGE_LOCALE")"
+    note "$(T "Depuis ton ordinateur :  ssh -L 8786:127.0.0.1:8786 $(id -un 2>/dev/null || echo toi)@ton-serveur" "From your computer:  ssh -L 8786:127.0.0.1:8786 $(id -un 2>/dev/null || echo you)@your-server")"
+    note "$(T "puis ouvre $ADRESSE_PAGE_LOCALE dans ton navigateur." "then open $ADRESSE_PAGE_LOCALE in your browser.")"
   fi
-  note "Mot de passe : dans $SCRIPT_DIR/config.env, ligne PAGE_PASSWORD."
+  note "$(T "Mot de passe : dans $SCRIPT_DIR/config.env, ligne PAGE_PASSWORD." "Password: in $SCRIPT_DIR/config.env, line PAGE_PASSWORD.")"
 }
 
 # ------------------------------------------------------------ Demander
@@ -485,17 +499,17 @@ desactiver_demander() {
   VAULT_EFFECTIF="$(resoudre_vault_effectif)" || VAULT_EFFECTIF=""
   if [ -e "$UNITE_PAGE" ] || [ -L "$UNITE_PAGE" ]; then
     if ! unite_page_appartient "$UNITE_PAGE"; then
-      avis "Une page Bobine d'un autre dossier (ou personnalisée) existe : elle est conservée."
+      avis "$(T "Une page Bobine d'un autre dossier (ou personnalisée) existe : elle est conservée." "A Bobine page from another folder (or customized) exists: it is kept.")"
       return 1
     fi
     if unite_page_marquee && [ ! -e "$UNITE_TUNNEL" ] && [ ! -L "$UNITE_TUNNEL" ]; then
       systemctl --user disable --now bobine-page.service 2>/dev/null || true
       rm -f "$UNITE_PAGE"
       systemctl --user daemon-reload 2>/dev/null || true
-      ok "Le service de ta page est arrêté."
+      ok "$(T "Le service de ta page est arrêté." "The service for your page is stopped.")"
     else
       systemctl --user restart bobine-page.service 2>/dev/null || true
-      ok "Ta page web reste en ligne, sans chat ni profil modifiable."
+      ok "$(T "Ta page web reste en ligne, sans chat ni profil modifiable." "Your web page stays online, without chat or editable profile.")"
     fi
   fi
   return 0
@@ -504,31 +518,31 @@ desactiver_demander() {
 annoncer_activation() {  # $1 = code retour d'activer_demander
   case "$1" in
     0)
-      ok "Demander est activé."
+      ok "$(T "Demander est activé." "Demander is turned on.")"
       annoncer_adresse
       if [ -n "${NOUVEAU_MOT_DE_PASSE:-}" ]; then
-        note "Un mot de passe vient d'être créé pour ta page (config.env, ligne PAGE_PASSWORD)."
+        note "$(T "Un mot de passe vient d'être créé pour ta page (config.env, ligne PAGE_PASSWORD)." "A password was just created for your page (config.env, line PAGE_PASSWORD).")"
       fi
       if ! cle_api_configuree; then
-        note "Pas encore de clé API : le chat te proposera d'en ajouter une (dans config.env)."
-        note "La modification de ton profil fonctionne déjà sans clé."
+        note "$(T "Pas encore de clé API : le chat te proposera d'en ajouter une (dans config.env)." "No API key yet: the chat will offer to add one (in config.env).")"
+        note "$(T "La modification de ton profil fonctionne déjà sans clé." "Editing your profile already works without a key.")"
       fi ;;
     1)
-      avis "Demander est activé, mais ta page n'a pas démarré."
-      note "Ta bibliothèque reste lisible : $(page_fichier)"
-      note "Pour réessayer :  ./activer-demander.sh" ;;
+      avis "$(T "Demander est activé, mais ta page n'a pas démarré." "Demander is turned on, but your page did not start.")"
+      note "$(T "Ta bibliothèque reste lisible : $(page_fichier)" "Your library stays readable: $(page_fichier)")"
+      note "$(T "Pour réessayer :  ./activer-demander.sh" "To retry:  ./activer-demander.sh")" ;;
     *)
-      note "Demander n'a pas été modifié." ;;
+      note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac
 }
 
 annoncer_desactivation() {  # $1 = code retour de desactiver_demander
   case "$1" in
     0|1)
-      ok "Demander est désactivé. Aucune donnée n'a été supprimée."
-      note "Ta page lisible sans Demander : $(page_fichier)"
-      note "Pour le réactiver :  ./activer-demander.sh" ;;
+      ok "$(T "Demander est désactivé. Aucune donnée n'a été supprimée." "Demander is turned off. No data was deleted.")"
+      note "$(T "Ta page lisible sans Demander : $(page_fichier)" "Your page readable without Demander: $(page_fichier)")"
+      note "$(T "Pour le réactiver :  ./activer-demander.sh" "To turn it back on:  ./activer-demander.sh")" ;;
     *)
-      note "Demander n'a pas été modifié." ;;
+      note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac
 }

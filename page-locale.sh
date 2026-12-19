@@ -19,6 +19,17 @@ declare -F ok >/dev/null 2>&1 || ok() { printf '  ✓ %s\n' "$1"; }
 declare -F note >/dev/null 2>&1 || note() { printf '  %s\n' "$1"; }
 declare -F avis >/dev/null 2>&1 || avis() { printf '  ⚠  %s\n' "$1"; }
 
+# Langue : celle de l'appelant s'il la connaît déjà (install choisit la sienne), sinon
+# LANGUE_INTERFACE de l'environnement ou de config.env (lu comme du texte), sinon en.
+# T "texte fr" "texte en" affiche la langue choisie.
+if ! declare -F T >/dev/null 2>&1; then
+  if [ -z "${LANGUE_INTERFACE:-}" ] && [ -f "${SCRIPT_DIR:-.}/config.env" ]; then
+    LANGUE_INTERFACE="$(grep -m1 '^LANGUE_INTERFACE=' "${SCRIPT_DIR:-.}/config.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
+  fi
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+  export LANGUE_INTERFACE
+fi
+
 ADRESSE_PAGE_LOCALE="http://127.0.0.1:8786/"
 PAGE_PLIST="$HOME/Library/LaunchAgents/com.bobine.page.plist"
 # Marqueur de « Ma page.app » : un fichier texte dans le paquet, au contenu exact.
@@ -114,7 +125,10 @@ try:
     if lignes and not lignes[-1].endswith("\n"):
         lignes[-1] += "\n"
     if not place:
-        lignes.append("# Demander (questions à l'IA et profil modifiable depuis ta page) : oui ou non.\n")
+        if os.environ.get("LANGUE_INTERFACE") == "fr":
+            lignes.append("# Demander (questions à l'IA et profil modifiable depuis ta page) : oui ou non.\n")
+        else:
+            lignes.append("# Demander (AI questions and editable profile from your page): oui or non.\n")
         lignes.append("DEMANDER=" + valeur + "\n")
     nouveau = ""
     if mode == "mot-de-passe":
@@ -154,7 +168,7 @@ except (OSError, ValueError):
     sys.exit(1)
 PYTHON
 )" || {
-    avis "Impossible de modifier config.env en sécurité (lien, dossier ou fichier protégé) : rien n'a été modifié."
+    avis "$(T "Impossible de modifier config.env en sécurité (lien, dossier ou fichier protégé) : rien n'a été modifié." "Cannot safely modify config.env (link, folder or protected file): nothing was changed.")"
     return 1
   }
   # shellcheck disable=SC2034  # lu par l'édition Linux (mot de passe créé)
@@ -190,14 +204,14 @@ PYTHON
 preparer_page() {
   VAULT_EFFECTIF="$(resoudre_vault_effectif)" || {
     VAULT_EFFECTIF=""
-    avis "VAULT illisible ou ambigu dans config.env : la page et son service sont conservés."
+    avis "$(T "VAULT illisible ou ambigu dans config.env : la page et son service sont conservés." "VAULT is unreadable or ambiguous in config.env: the page and its service are kept.")"
     return 1
   }
   mkdir -p "$SCRIPT_DIR/logs" || return 1
   if "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/generate_page.py" --vault "$VAULT_EFFECTIF" > "$SCRIPT_DIR/logs/page-generation.log" 2>&1; then
-    ok "Page régénérée localement (sans appel d'IA)."
+    ok "$(T "Page régénérée localement (sans appel d'IA)." "Page regenerated locally (no AI call).")"
   else
-    avis "La génération de la page a échoué : détails dans logs/page-generation.log."
+    avis "$(T "La génération de la page a échoué : détails dans logs/page-generation.log." "Generating the page failed: details in logs/page-generation.log.")"
     return 1
   fi
 }
@@ -274,7 +288,7 @@ creer_app_ma_page() {
   local app="$SCRIPT_DIR/Ma page.app" temp
   if [ -e "$app" ] || [ -L "$app" ]; then
     if app_ma_page_est_a_nous; then return 0; fi
-    note "Ton « Ma page » personnel est conservé."
+    note "$(T "Ton « Ma page » personnel est conservé." "Your own “Ma page” is kept.")"
     return 1
   fi
   command -v "$OSACOMPILE" >/dev/null 2>&1 || return 1
@@ -310,7 +324,7 @@ installer_raccourci() {
     ecrire_raccourci_page retirer >/dev/null 2>&1 || true
     return 0
   fi
-  ecrire_raccourci_page "$1" || note "Ton raccourci « Ma page » personnel est conservé."
+  ecrire_raccourci_page "$1" || note "$(T "Ton raccourci « Ma page » personnel est conservé." "Your own “Ma page” shortcut is kept.")"
 }
 
 # ------------------------------------------------------------ service de la page
@@ -381,19 +395,19 @@ installer_page_locale() {
     [ -f "$SCRIPT_DIR/demander.py" ] || return 1
   if [ -e "$plist" ] || [ -L "$plist" ]; then
     if ! page_plist_appartient "$plist"; then
-      avis "Une page Bobine existe pour un autre dossier ou a été personnalisée : elle est conservée."
+      avis "$(T "Une page Bobine existe pour un autre dossier ou a été personnalisée : elle est conservée." "A Bobine page exists for another folder or was customized: it is kept.")"
       return 1
     fi
     existant=oui
   elif launchctl print "$service" >/dev/null 2>&1; then
-    avis "Une page Bobine est déjà lancée sans fichier reconnu : elle est conservée."
+    avis "$(T "Une page Bobine est déjà lancée sans fichier reconnu : elle est conservée." "A Bobine page is already running without a recognized file: it is kept.")"
     return 1
   fi
   if [ "$existant" = oui ]; then
     launchctl bootout "$service" 2>/dev/null || true
   fi
   if ! port_page_libre; then
-    avis "Une autre application utilise déjà l'adresse de ta page (127.0.0.1:8786) : rien n'est remplacé."
+    avis "$(T "Une autre application utilise déjà l'adresse de ta page (127.0.0.1:8786) : rien n'est remplacé." "Another application already uses your page's address (127.0.0.1:8786): nothing is replaced.")"
     return 1
   fi
   mkdir -p "$HOME/Library/LaunchAgents" "$SCRIPT_DIR/logs" || return 1
@@ -446,10 +460,10 @@ retirer_page_locale() {  # 0 = retiré ou absent ; 1 = service d'un autre dossie
     if page_plist_appartient "$PAGE_PLIST"; then
       launchctl bootout "gui/$(id -u)/com.bobine.page" 2>/dev/null || launchctl remove com.bobine.page 2>/dev/null || true
       rm -f "$PAGE_PLIST"
-      ok "Le service de ta page est arrêté."
+      ok "$(T "Le service de ta page est arrêté." "The service for your page is stopped.")"
       return 0
     fi
-    avis "Une page Bobine d'un autre dossier (ou personnalisée) existe : elle est conservée."
+    avis "$(T "Une page Bobine d'un autre dossier (ou personnalisée) existe : elle est conservée." "A Bobine page from another folder (or customized) exists: it is kept.")"
     return 1
   fi
   return 0
@@ -505,26 +519,26 @@ desactiver_demander() {
 annoncer_activation() {  # $1 = code retour d'activer_demander
   case "$1" in
     0)
-      ok "Demander est activé. Ouvre « Ma page »."
-      note "Ta page s'ouvre sur ce Mac uniquement : $ADRESSE_PAGE_LOCALE"
+      ok "$(T "Demander est activé. Ouvre « Ma page »." "Demander is turned on. Open “Ma page”.")"
+      note "$(T "Ta page s'ouvre sur ce Mac uniquement : $ADRESSE_PAGE_LOCALE" "Your page opens on this Mac only: $ADRESSE_PAGE_LOCALE")"
       if ! cle_api_configuree; then
-        note "Pas encore de clé API : le chat te proposera d'en ajouter une (dans config.env)."
-        note "La modification de ton profil fonctionne déjà sans clé."
+        note "$(T "Pas encore de clé API : le chat te proposera d'en ajouter une (dans config.env)." "No API key yet: the chat will offer to add one (in config.env).")"
+        note "$(T "La modification de ton profil fonctionne déjà sans clé." "Editing your profile already works without a key.")"
       fi ;;
     1)
-      avis "Demander est activé, mais ta page locale n'a pas démarré."
-      note "« Ma page » ouvre ta bibliothèque, sans Demander. Pour réessayer : double-clique « Activer Demander »." ;;
+      avis "$(T "Demander est activé, mais ta page locale n'a pas démarré." "Demander is turned on, but your local page did not start.")"
+      note "$(T "« Ma page » ouvre ta bibliothèque, sans Demander. Pour réessayer : double-clique « Activer Demander »." "“Ma page” opens your library, without Demander. To retry: double-click “Activer Demander”.")" ;;
     *)
-      note "Demander n'a pas été modifié." ;;
+      note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac
 }
 
 annoncer_desactivation() {  # $1 = code retour de desactiver_demander
   case "$1" in
     0|1)
-      ok "Demander est désactivé. « Ma page » ouvre ta bibliothèque, sans Demander."
-      note "Aucune donnée n'a été supprimée. Pour le réactiver : double-clique « Activer Demander »." ;;
+      ok "$(T "Demander est désactivé. « Ma page » ouvre ta bibliothèque, sans Demander." "Demander is turned off. “Ma page” opens your library, without Demander.")"
+      note "$(T "Aucune donnée n'a été supprimée. Pour le réactiver : double-clique « Activer Demander »." "No data was deleted. To turn it back on: double-click “Activer Demander”.")" ;;
     *)
-      note "Demander n'a pas été modifié." ;;
+      note "$(T "Demander n'a pas été modifié." "Demander was not changed.")" ;;
   esac
 }
