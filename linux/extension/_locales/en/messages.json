@@ -1,0 +1,122 @@
+{
+  "nom": {
+    "message": "Send to Bobine"
+  },
+  "description": {
+    "message": "Sends the address of the current page to Bobine's link inbox."
+  },
+  "titre_options": {
+    "message": "Send to Bobine · Options"
+  },
+  "aide_intro": {
+    "message": "One click on the icon sends the page you are viewing to your Bobine link inbox."
+  },
+  "ligne_label": {
+    "message": "Pairing line"
+  },
+  "ligne_placeholder": {
+    "message": "https://your-domain/push/..."
+  },
+  "aide_ligne_debut": {
+    "message": "On your server,"
+  },
+  "aide_ligne_code": {
+    "message": "./activer-page-web.sh your-domain.tld"
+  },
+  "aide_ligne_fin": {
+    "message": "prints this line. Paste it here, then click Connect."
+  },
+  "connecter": {
+    "message": "Connect"
+  },
+  "reglages_manuels": {
+    "message": "Manual settings"
+  },
+  "serveur_label": {
+    "message": "Server address"
+  },
+  "serveur_placeholder": {
+    "message": "https://your-server.example"
+  },
+  "jeton_label": {
+    "message": "Token"
+  },
+  "jeton_placeholder": {
+    "message": "token from config.env"
+  },
+  "enregistrer": {
+    "message": "Save"
+  },
+  "tester": {
+    "message": "Test the connection"
+  },
+  "connecte_a": {
+    "message": "Connected to $SERVEUR$",
+    "placeholders": {
+      "serveur": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "jeton_refuse": {
+    "message": "Token refused by the server"
+  },
+  "serveur_injoignable": {
+    "message": "Server unreachable"
+  },
+  "serveur_http": {
+    "message": "The server answered HTTP $STATUT$.",
+    "placeholders": {
+      "statut": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "deja_couple": {
+    "message": "Already paired with $SERVEUR$. Paste a new line to change.",
+    "placeholders": {
+      "serveur": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "ligne_manquante": {
+    "message": "Paste the pairing line printed by activer-page-web.sh."
+  },
+  "jeton_manquant": {
+    "message": "The token is missing: paste the complete line (https://.../push/TOKEN)."
+  },
+  "test_en_cours": {
+    "message": "Testing..."
+  },
+  "enregistre": {
+    "message": "Saved. A click on the icon will send the current page."
+  },
+  "badge_configuration": {
+    "message": "Send to Bobine: paste the pairing line in the options."
+  },
+  "badge_adresse": {
+    "message": "Send to Bobine: this page cannot be sent."
+  },
+  "badge_resultat": {
+    "message": "Send to Bobine: $MESSAGE$",
+    "placeholders": {
+      "message": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "badge_statut": {
+    "message": "status $STATUT$",
+    "placeholders": {
+      "statut": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  }
+}

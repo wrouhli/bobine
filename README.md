@@ -23,7 +23,7 @@ You share a video from your iPhone. A few minutes later, Bobine has downloaded i
 > 🍎 **Mac + iPhone**: you're in the right place. Download the folder, double-click, done (iCloud, notifications, Crush).
 > 🐧 **Linux / VPS**: the server edition: installer, systemd wake-up, HTTPS page → **[linux/](linux/README.en.md)**
 
-> **🌍 Language:** the installer and the help page are in English by default (the video page and its notifications are still in French for now). For French, answer `fr` to the installer's first question (`Language / Langue [EN]`) or set `LANGUE_INTERFACE=fr` in `config.env`. AI summaries are written in French by default; English summaries are an optional setting below (`LANGUE_RESUMES`, separate from the interface language).
+> **🌍 Language:** the installer and the help page are in English by default (so are the video page, its messages and the Chromium extension). For French, answer `fr` to the installer's first question (`Language / Langue [EN]`) or set `LANGUE_INTERFACE=fr` in `config.env`. AI summaries are written in French by default; English summaries are an optional setting below (`LANGUE_RESUMES`, separate from the interface language).
 
 > **📥 Just downloaded the folder?** Start with **"👉 1. READ-ME-FIRST (installation)"**, a page that walks you through the install click by click, macOS security questions included. Everything is also detailed in the [Installation](#installation) section.
 
@@ -68,7 +68,7 @@ On the served page, **Supprimer la fiche** moves a card to the vault trash folde
 
 ![Bobine's topic map](assets/capture-carte.png)
 
-**And you can ask questions** from **Demander**, with links to the source cards. Crush remains an optional Terminal alternative.
+**And you can ask questions** from the **Ask** tab (**Demander** in French), with links to the source cards. Crush remains an optional Terminal alternative.
 
 *(All these screenshots come from a demo Bobine.)*
 
@@ -153,7 +153,7 @@ For summaries in English, add `LANGUE_RESUMES=en` to `config.env`. The interface
 
 With an API key, each card gets a **Memo** tab (the main idea, key points, steps, tools mentioned) and a **Key takeaways** box. If you also describe yourself in a few lines, each card adds a **For you** block: what this video brings *you*.
 
-The installer asks the question once (press Enter to skip). You can write or change it at any time from **Ma page → Profil** (Save button), or directly in `Mon profil.txt`, in your vault folder: a few lines about what you do and what you look for in your videos. Lines starting with `#` are ignored. Older videos get their memo gradually, 10 per run, without touching their existing summaries.
+The installer asks the question once (press Enter to skip). You can write or change it at any time from **Ma page → Profile** (Save button), or directly in `Mon profil.txt`, in your vault folder: a few lines about what you do and what you look for in your videos. Lines starting with `#` are ignored. Older videos get their memo gradually, 10 per run, without touching their existing summaries.
 
 ### *Recommended*: the iPhone shortcut (share in one gesture)
 
@@ -170,7 +170,7 @@ Usage: in Instagram/TikTok/YouTube → **Share → Send to Bobine**. That's it. 
 
 ### Ask Bobine from the page
 
-Open **Ma page**, then **Demander**. Ask about a topic in your library, or choose **Poser une question sur cette vidéo** from a video page. Bobine answers with links to the cards it used. It uses your existing summary provider and key.
+Open **Ma page**, then **Ask**. Ask about a topic in your library, or choose **Ask a question about this video** from a video page. Bobine answers with links to the cards it used. It uses your existing summary provider and key.
 
 **You decide.** The installer's last question offers to turn Demander on (default: yes). Change your mind at any time, without reinstalling:
 
@@ -183,7 +183,7 @@ On Mac, the installer starts a page server reachable only from that Mac. On iPho
 
 Bobine searches locally, then sends excerpts from up to five cards by default, your question, short conversation history and optional profile to your AI provider. It does not browse the web. With no relevant match, it replies locally without a provider call. Citations help you check an answer; they do not guarantee every statement is correct. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
 
-Conversation history lives only in the tab, not on disk. You can also edit your profile from the page, under **Profil**. Saving is free: "For you" blocks are refreshed over the next runs, and outdated ones are hidden right away. The iCloud copy stays read-only.
+Conversation history lives only in the tab, not on disk. You can also edit your profile from the page, under **Profile**. Saving is free: "For you" blocks are refreshed over the next runs, and outdated ones are hidden right away. The iCloud copy stays read-only.
 
 <details>
 <summary>Limits and advanced verification</summary>
@@ -213,7 +213,7 @@ Then ask questions in plain language: "Which videos talk about cooking?", "Summa
 
 - **On the Mac**: **double-click "Ma page"** in your vault folder (or open `vault.html`): search, topic pills, links to the videos.
 - **On the iPhone**: Files → iCloud Drive → **Bobine** → `vault.html` (updated with every new batch; the graph map stays on the Mac).
-- **To ask questions**: open **Ma page → Demander** on Mac, or your server’s protected page. Crush is still an optional alternative. The iCloud copy does not offer chat.
+- **To ask questions**: open **Ma page → Ask** on Mac, or your server’s protected page. Crush is still an optional alternative. The iCloud copy does not offer chat.
 
 ## Importing an Instagram export
 

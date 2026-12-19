@@ -1,7 +1,7 @@
 # Modèle de référence — install-linux.sh copie ta version dans
 # ~/.config/systemd/user/ puis :  systemctl --user enable --now bobine-watch.timer
 [Unit]
-Description=Bobine — réveil toutes les 15 minutes
+Description=Bobine: wake-up every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15

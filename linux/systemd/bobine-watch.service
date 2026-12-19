@@ -1,7 +1,7 @@
 # Modèle de référence — install-linux.sh écrit ta version (avec tes vrais
 # chemins) dans ~/.config/systemd/user/bobine-watch.service.
 [Unit]
-Description=Bobine — relève la boîte de réception et prépare les fiches
+Description=Bobine: checks the inbox and prepares the notes
 
 [Service]
 Type=oneshot

@@ -1,0 +1,122 @@
+{
+  "nom": {
+    "message": "Envoyer à Bobine"
+  },
+  "description": {
+    "message": "Envoie l'adresse de la page courante dans la boîte à liens de Bobine."
+  },
+  "titre_options": {
+    "message": "Envoyer à Bobine · Options"
+  },
+  "aide_intro": {
+    "message": "Un clic sur l'icône envoie la page que tu regardes dans ta boîte à liens Bobine."
+  },
+  "ligne_label": {
+    "message": "Ligne de couplage"
+  },
+  "ligne_placeholder": {
+    "message": "https://ton-domaine/push/..."
+  },
+  "aide_ligne_debut": {
+    "message": "Sur ton serveur,"
+  },
+  "aide_ligne_code": {
+    "message": "./activer-page-web.sh ton-domaine.tld"
+  },
+  "aide_ligne_fin": {
+    "message": "affiche cette ligne. Colle-la ici, puis clique sur Connecter."
+  },
+  "connecter": {
+    "message": "Connecter"
+  },
+  "reglages_manuels": {
+    "message": "Réglages manuels"
+  },
+  "serveur_label": {
+    "message": "Adresse du serveur"
+  },
+  "serveur_placeholder": {
+    "message": "https://ton-serveur.exemple"
+  },
+  "jeton_label": {
+    "message": "Jeton"
+  },
+  "jeton_placeholder": {
+    "message": "jeton de config.env"
+  },
+  "enregistrer": {
+    "message": "Enregistrer"
+  },
+  "tester": {
+    "message": "Tester la connexion"
+  },
+  "connecte_a": {
+    "message": "Connecté à $SERVEUR$",
+    "placeholders": {
+      "serveur": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "jeton_refuse": {
+    "message": "Jeton refusé par le serveur"
+  },
+  "serveur_injoignable": {
+    "message": "Serveur injoignable"
+  },
+  "serveur_http": {
+    "message": "Le serveur répond HTTP $STATUT$.",
+    "placeholders": {
+      "statut": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "deja_couple": {
+    "message": "Déjà couplé à $SERVEUR$. Colle une nouvelle ligne pour changer.",
+    "placeholders": {
+      "serveur": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "ligne_manquante": {
+    "message": "Colle la ligne de couplage affichée par activer-page-web.sh."
+  },
+  "jeton_manquant": {
+    "message": "Il manque le jeton : colle la ligne complète (https://.../push/JETON)."
+  },
+  "test_en_cours": {
+    "message": "Test en cours..."
+  },
+  "enregistre": {
+    "message": "Enregistré. Un clic sur l'icône enverra la page courante."
+  },
+  "badge_configuration": {
+    "message": "Envoyer à Bobine : colle la ligne de couplage dans les options."
+  },
+  "badge_adresse": {
+    "message": "Envoyer à Bobine : cette page ne peut pas être envoyée."
+  },
+  "badge_resultat": {
+    "message": "Envoyer à Bobine : $MESSAGE$",
+    "placeholders": {
+      "message": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  },
+  "badge_statut": {
+    "message": "statut $STATUT$",
+    "placeholders": {
+      "statut": {
+        "content": "$1",
+        "example": "x"
+      }
+    }
+  }
+}

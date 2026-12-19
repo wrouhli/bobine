@@ -1,5 +1,8 @@
 /* harnais_extension.js : vérifie l'extension sans navigateur.
-   Lancé par test_extension.py avec node. Affiche un JSON sur stdout :
+   Lancé par test_extension.py avec node, une fois par langue du navigateur :
+       node harnais_extension.js [fr|en|autre]     (défaut : fr)
+   Un chrome.i18n simulé lit _locales/<langue>/messages.json comme Chrome (repli sur
+   default_locale « en » si la langue n'existe pas). Affiche un JSON sur stdout :
    { total, reussis, echecs: [{ nom, detail }] }. Code de sortie 1 si échec. */
 'use strict';
 
@@ -10,6 +13,56 @@ const vm = require('vm');
 const DOSSIER = path.resolve(__dirname, '..', 'extension');
 const envoiSource = fs.readFileSync(path.join(DOSSIER, 'envoi.js'), 'utf8');
 const fondSource = fs.readFileSync(path.join(DOSSIER, 'background.js'), 'utf8');
+
+const LANGUE = process.argv[2] || 'fr';
+const manifeste = JSON.parse(fs.readFileSync(path.join(DOSSIER, 'manifest.json'), 'utf8'));
+
+function lireMessages(langue) {
+  const fichier = path.join(DOSSIER, '_locales', langue, 'messages.json');
+  return fs.existsSync(fichier) ? JSON.parse(fs.readFileSync(fichier, 'utf8')) : null;
+}
+
+// chrome.i18n tel que Chrome le fournit : langue du navigateur, sinon default_locale.
+function creerI18n(langue) {
+  const messages = lireMessages(langue) || lireMessages(manifeste.default_locale);
+  const repli = lireMessages(manifeste.default_locale);
+  return {
+    getUILanguage: function () { return langue; },
+    getMessage: function (cle, substitutions) {
+      const entree = (messages && messages[cle]) || (repli && repli[cle]);
+      if (!entree) return '';
+      let texte = entree.message;
+      Object.keys(entree.placeholders || {}).forEach(function (nom) {
+        const contenu = String(entree.placeholders[nom].content).replace(/\$(\d)/g, function (_, n) {
+          return String((substitutions || [])[Number(n) - 1] == null ? '' : substitutions[Number(n) - 1]);
+        });
+        texte = texte.split('$' + nom.toUpperCase() + '$').join(contenu);
+      });
+      return texte;
+    }
+  };
+}
+
+// Textes attendus : français si le navigateur est en français, anglais sinon.
+const TXT = LANGUE === 'fr' ? {
+  connecte: 'Connecté à https://bobine.exemple',
+  refuse: 'Jeton refusé par le serveur',
+  injoignable: 'Serveur injoignable',
+  http503: 'Le serveur répond HTTP 503.',
+  titre: 'Envoyer à Bobine',
+  config: 'Envoyer à Bobine : colle la ligne de couplage dans les options.',
+  adresse: 'Envoyer à Bobine : cette page ne peut pas être envoyée.',
+  retour: 'Envoyer à Bobine : jeton manquant ou invalide'
+} : {
+  connecte: 'Connected to https://bobine.exemple',
+  refuse: 'Token refused by the server',
+  injoignable: 'Server unreachable',
+  http503: 'The server answered HTTP 503.',
+  titre: 'Send to Bobine',
+  config: 'Send to Bobine: paste the pairing line in the options.',
+  adresse: 'Send to Bobine: this page cannot be sent.',
+  retour: 'Send to Bobine: jeton manquant ou invalide'
+};
 
 let total = 0;
 const echecs = [];
@@ -25,7 +78,7 @@ function egal(nom, recu, attendu) {
 }
 
 // --- envoi.js : logique pure -------------------------------------------------
-const contextePur = {};
+const contextePur = { chrome: { i18n: creerI18n(LANGUE) } };
 vm.createContext(contextePur);
 vm.runInContext('globalThis.self = globalThis;', contextePur);
 vm.runInContext(envoiSource, contextePur);
@@ -78,19 +131,20 @@ egal('construireTest: URL /health', test.url, 'https://bobine.exemple/health');
 egal('construireTest: methode GET', test.options.method, 'GET');
 egal('construireTest: jeton en Bearer', test.options.headers.Authorization, 'Bearer jetonsecret');
 egal('messageConnexion 200', E.messageConnexion(200, 'bobine.exemple'),
-  { ok: true, texte: 'Connecté à https://bobine.exemple' });
+  { ok: true, texte: TXT.connecte });
 egal('messageConnexion 401', E.messageConnexion(401, 'https://bobine.exemple'),
-  { ok: false, texte: 'Jeton refusé par le serveur' });
+  { ok: false, texte: TXT.refuse });
 egal('messageConnexion reseau', E.messageConnexion(0, 'https://bobine.exemple'),
-  { ok: false, texte: 'Serveur injoignable' });
+  { ok: false, texte: TXT.injoignable });
 egal('messageConnexion autre', E.messageConnexion(503, 'https://bobine.exemple'),
-  { ok: false, texte: 'Le serveur répond HTTP 503.' });
+  { ok: false, texte: TXT.http503 });
 
 // --- background.js : service worker avec chrome et fetch simules ------------
 function creerContexte(etat) {
   const journal = { badges: [], titres: [], ouvertures: 0, requetes: [], minuteurs: [] };
 
   const chrome = {
+    i18n: creerI18n(LANGUE),
     storage: {
       local: {
         get: function (defauts) {
@@ -143,15 +197,15 @@ async function scenarioConnexion() {
     };
   }
   let r = await E.tester(faux(200), 'https://bobine.exemple', 'bon');
-  egal('connexion 200: message', r.texte, 'Connecté à https://bobine.exemple');
+  egal('connexion 200: message', r.texte, TXT.connecte);
   verifier('connexion 200: ok', r.ok === true && r.statut === 200);
   egal('connexion: URL appelee', appels[0].url, 'https://bobine.exemple/health');
   egal('connexion: Bearer envoye', appels[0].options.headers.Authorization, 'Bearer bon');
   r = await E.tester(faux(401), 'https://bobine.exemple', 'faux');
-  egal('connexion 401: message', r.texte, 'Jeton refusé par le serveur');
+  egal('connexion 401: message', r.texte, TXT.refuse);
   verifier('connexion 401: pas ok', r.ok === false && r.statut === 401);
   r = await E.tester(faux('reseau'), 'bobine.exemple', 'bon');
-  egal('connexion reseau: message', r.texte, 'Serveur injoignable');
+  egal('connexion reseau: message', r.texte, TXT.injoignable);
   verifier('connexion reseau: pas ok', r.ok === false && r.statut === 0);
 }
 
@@ -165,6 +219,7 @@ async function scenarios() {
   verifier('sans config: options ouvertes', journal.ouvertures === 1);
   verifier('sans config: aucun appel reseau', journal.requetes.length === 0);
   verifier('sans config: badge ?', journal.badges.indexOf('texte:?') !== -1);
+  egal('sans config: infobulle', journal.titres[journal.titres.length - 1], TXT.config);
   verifier('sans config: minuteur 2500 ms', journal.minuteurs.length === 1 && journal.minuteurs[0].ms === 2500);
 
   // 2. Jeton seul sans serveur : configuration incomplete.
@@ -192,7 +247,7 @@ async function scenarios() {
   // Le minuteur efface le badge et remet le titre par defaut.
   journal.minuteurs[journal.minuteurs.length - 1].fn();
   egal('202: badge efface par le minuteur', dernierBadge(journal), 'texte:');
-  egal('202: titre remis', journal.titres[journal.titres.length - 1], 'Envoyer à Bobine');
+  egal('202: titre remis', journal.titres[journal.titres.length - 1], TXT.titre);
 
   // 4. 401 : jeton refuse.
   etat = {
@@ -203,6 +258,7 @@ async function scenarios() {
   resultat = await contexte.BobineFond.envoyer({ url: 'https://youtu.be/AAA' });
   verifier('401: pas ok', resultat.ok === false && resultat.statut === 401);
   egal('401: badge !', dernierBadge(journal), 'texte:!');
+  egal('401: infobulle = message du serveur', journal.titres[journal.titres.length - 1], TXT.retour);
 
   // 5. 400 : aucun lien reconnu.
   etat = {
@@ -233,6 +289,7 @@ async function scenarios() {
   verifier('chrome://: refusee', resultat.ok === false && resultat.raison === 'adresse');
   verifier('chrome://: aucun appel reseau', journal.requetes.length === 0);
   egal('chrome://: badge X', dernierBadge(journal), 'texte:X');
+  egal('chrome://: infobulle', journal.titres[journal.titres.length - 1], TXT.adresse);
 
   // 8. L'ecouteur du clic est bien enregistre et transmet l'onglet.
   etat = {

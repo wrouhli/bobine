@@ -9,6 +9,7 @@ Lancement (aucune dépendance à installer) :
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,6 +24,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import generate_page  # noqa: E402
 import graphe  # noqa: E402
+
+
+_LANGUE_AVANT = None
+
+
+def setUpModule():
+    """Ces tests vérifient les textes français : le défaut est l'anglais, on pose fr.
+    (Pas de mock.patch.start() : mock.patch.stopall() des tests l'annulerait.)"""
+    global _LANGUE_AVANT
+    _LANGUE_AVANT = os.environ.get("LANGUE_INTERFACE")
+    os.environ["LANGUE_INTERFACE"] = "fr"
+
+
+def tearDownModule():
+    if _LANGUE_AVANT is None:
+        os.environ.pop("LANGUE_INTERFACE", None)
+    else:
+        os.environ["LANGUE_INTERFACE"] = _LANGUE_AVANT
 
 
 class LienSur(unittest.TestCase):
@@ -1164,6 +1183,174 @@ console.log(md);
         resultat = subprocess.run([shutil.which("node"), "-e", fonctions + harnais],
                                   capture_output=True, text=True)
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
+
+
+class LangueInterface(unittest.TestCase):
+    """LANGUE_INTERFACE : anglais par défaut, français seulement si on le demande."""
+
+    def lire(self, env, config=None):
+        with tempfile.TemporaryDirectory() as dossier, mock.patch.dict(os.environ, env, clear=True):
+            if config is not None:
+                (Path(dossier) / "config.env").write_text(config, encoding="utf-8")
+            return generate_page.langue_interface(dossier)
+
+    def test_defaut_anglais(self):
+        self.assertEqual(self.lire({}), "en")
+        self.assertEqual(self.lire({}, "NOM=Bobine\n"), "en")
+
+    def test_francais_par_l_environnement_ou_config_env(self):
+        self.assertEqual(self.lire({"LANGUE_INTERFACE": "fr"}), "fr")
+        self.assertEqual(self.lire({}, "LANGUE_INTERFACE=fr\n"), "fr")
+        self.assertEqual(self.lire({}, 'LANGUE_INTERFACE="fr"\n'), "fr")
+
+    def test_l_environnement_prime_sur_config_env(self):
+        self.assertEqual(self.lire({"LANGUE_INTERFACE": "en"}, "LANGUE_INTERFACE=fr\n"), "en")
+        self.assertEqual(self.lire({"LANGUE_INTERFACE": "fr"}, "LANGUE_INTERFACE=en\n"), "fr")
+
+    def test_valeur_inconnue_vaut_anglais(self):
+        self.assertEqual(self.lire({"LANGUE_INTERFACE": "de"}), "en")
+        self.assertEqual(self.lire({}, "LANGUE_INTERFACE=ar\n"), "en")
+
+    def test_les_textes_traduits_existent_dans_les_modeles(self):
+        """Garde-fou : une clé qui ne figure plus dans un modèle serait une traduction morte."""
+        modeles = generate_page.TEMPLATE_LISTE + generate_page.TEMPLATE_GRAPHE
+        for cle in generate_page.MODELES_EN:
+            self.assertIn(cle, modeles, cle)
+
+    def test_modele_inchange_en_francais(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}):
+            self.assertEqual(generate_page.traduire_modele(generate_page.TEMPLATE_LISTE),
+                             generate_page.TEMPLATE_LISTE)
+            self.assertEqual(generate_page.t("Voir la vidéo"), "Voir la vidéo")
+
+    def test_dates_selon_la_langue(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}):
+            self.assertEqual(generate_page.formater_date("2026-10-08"), "8 Oct 2026")
+            self.assertEqual(generate_page.libelle_mois("2026-10-08"), "October 2026")
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}):
+            self.assertEqual(generate_page.formater_date("2026-10-08"), "8 oct. 2026")
+            self.assertEqual(generate_page.libelle_mois("2026-10-08"), "Octobre 2026")
+
+    def test_pluriels_en_anglais(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}):
+            self.assertEqual(generate_page.pluriel(2, generate_page.t("vidéo")), "2 videos")
+            self.assertEqual(generate_page.pluriel(1, generate_page.t("fiche")), "1 page")
+
+
+def vault_anglais(dossier, config="CARTE=non\nSYNC_ICLOUD=non\n"):
+    """Un vault dont tout le contenu est en anglais : seul le texte de l'interface peut trahir du français."""
+    racine = Path(dossier)
+    (racine / "raw").mkdir()
+    (racine / "config.env").write_text(config, encoding="utf-8")
+    (racine / "Mon profil.txt").write_text("# header\nI sell things online.\n", encoding="utf-8")
+    index = ["# Index\n"]
+    for nom, src, jour, titre, themes, resume in (
+            ("yt_one", "https://www.youtube.com/watch?v=one00000001", "2026-10-10", "Three follow ups", "email", "A clear summary."),
+            ("insta_two", "https://www.instagram.com/reel/two/", "2026-10-11", "Waiting one", "(en attente)", None)):
+        (racine / "raw" / (nom + ".md")).write_text(
+            "---\nsource: " + src + "\nauteur: Tester\nduree_s: 700\ntraite_le: " + jour + "\n---\n\n# " + titre
+            + "\n\n## Description\nSome description\n\n## Transcription\nFirst point here. Second point here.\n",
+            encoding="utf-8")
+        contenu = resume or "(résumé en attente : ta vidéo est enregistrée ; Bobine réessaiera automatiquement)"
+        index.append("\n### " + titre + "\n- lien : " + src + "\n- auteur : Tester\n- thèmes : " + themes
+                     + "\n- contenu : " + contenu + "\n")
+    (racine / "index.md").write_text("".join(index), encoding="utf-8")
+    return racine
+
+
+# Libellés français qui ne doivent plus apparaître sur la page en mode anglais.
+FRANCAIS_VISIBLE = (
+    "Ta bibliothèque", "Voir la vidéo", "Télécharger la fiche", "Supprimer la fiche", "Poser une question",
+    "Aujourd'hui", "Aucune vidéo", "Chercher dans", "Demander à Bobine", "Nouvelle conversation",
+    "Carte des thèmes", "Résumé à venir", "Pas de transcription", "Ce que Bobine sait", "Mis à jour le",
+    "Enregistrer", "Réglages", "Reconnecte", "Réessaie", "Dans ta bibliothèque", "À retenir", "Pour toi",
+    "Toute la bibliothèque", "Ton profil", "Quelques lignes",
+)
+
+
+class PageEnAnglais(unittest.TestCase):
+    """Défaut en : plus aucune chaîne française d'interface sur la page servie."""
+
+    def page(self, langue, **kw):
+        env = {"LANGUE_INTERFACE": langue} if langue else {}
+        with tempfile.TemporaryDirectory() as dossier, mock.patch.dict(os.environ, env, clear=True):
+            return generer(vault_anglais(dossier, **kw))
+
+    def test_defaut_sans_variable_ni_config_est_anglais(self):
+        page = self.page(None)
+        self.assertIn('<html lang="en">', page)
+        self.assertIn("Your library", page)
+        self.assertNotIn('<html lang="fr">', page)
+
+    def test_aucune_chaine_francaise_d_interface(self):
+        page = self.page("en")
+        for texte in FRANCAIS_VISIBLE:
+            self.assertNotIn(texte, page, texte)
+        for cle in generate_page.MODELES_EN:
+            if cle != generate_page.MODELES_EN[cle]:
+                self.assertNotIn(cle, page, cle)
+        for cle in generate_page.TRADUCTIONS_EN:
+            if " " in cle.strip() and len(cle) >= 12:
+                self.assertNotIn(cle, page, cle)
+
+    def test_libelles_anglais_de_la_page_et_des_fiches(self):
+        page = self.page("en")
+        for texte in ("Watch the video", "Download the page", "Delete the page", "Ask a question about this video",
+                      "No video matches", "Search a topic, a tool…", "Library", "Whole library",
+                      "Bobine is searching…", "Summary", "Transcript", "Oct 2026",
+                      "Summary coming", "Your profile", "Save"):
+            self.assertIn(texte, page, texte)
+        self.assertIn("<title>Bobine · my saved videos</title>", page)
+        self.assertIn("2 videos", page)
+
+    def test_hier_et_aujourd_hui_en_anglais(self):
+        from datetime import datetime, timedelta
+        aujourd_hui = datetime.now(generate_page.CASABLANCA).date()
+        with tempfile.TemporaryDirectory() as dossier, mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}, clear=True):
+            racine = vault_anglais(dossier)
+            for nom, jour in (("yt_one", aujourd_hui), ("insta_two", aujourd_hui - timedelta(days=1))):
+                chemin = racine / "raw" / (nom + ".md")
+                chemin.write_text(re.sub(r"traite_le: .*", "traite_le: " + jour.isoformat() + "T10:00:00",
+                                         chemin.read_text()), encoding="utf-8")
+            page = generer(racine)
+        self.assertIn("<strong>Today</strong>", page)
+        self.assertIn("<strong>Yesterday</strong>", page)
+
+    def test_francais_par_config_env_inchange(self):
+        page = self.page(None, config="CARTE=non\nSYNC_ICLOUD=non\nLANGUE_INTERFACE=fr\n")
+        self.assertIn('<html lang="fr">', page)
+        for texte in ("Ta bibliothèque", "Voir la vidéo", "Télécharger la fiche", "Supprimer la fiche",
+                      "Poser une question sur cette vidéo", "Aucune vidéo ne correspond",
+                      "Demander à Bobine", "Mis à jour le", "Résumé à venir"):
+            self.assertIn(texte, page, texte)
+        self.assertNotIn("Your library", page)
+
+    def test_francais_et_anglais_ont_la_meme_structure(self):
+        """Seuls les textes changent : mêmes balises, mêmes identifiants, mêmes classes."""
+        def squelette(page):
+            return sorted(re.findall(r'<([a-z0-9]+)[^>]*?(?: id="([^"]*)")?(?: class="([^"]*)")?[ >/]', page))
+        self.assertEqual(squelette(self.page("en")), squelette(self.page("fr")))
+
+    def test_erreur_quotidienne_reconnue_dans_les_deux_langues(self):
+        """Le JS distingue le quota du jour par le texte du serveur : « daily » ou « tomorrow » en anglais."""
+        page = self.page("en")
+        self.assertIn("/quotidien|demain|daily|tomorrow/i", page)
+        self.assertIn("La limite quotidienne est atteinte. Réessaie demain.", generate_page.TRADUCTIONS_EN)
+        self.assertRegex(generate_page.TRADUCTIONS_EN["La limite quotidienne est atteinte. Réessaie demain."],
+                         r"daily|tomorrow")
+
+    def test_carte_en_anglais(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}):
+            carte = generate_page.nommer_modele(generate_page.traduire_modele(generate_page.TEMPLATE_GRAPHE),
+                                                "Vault · carte des thèmes", "Bobine")
+        self.assertIn('<html lang="en">', carte)
+        self.assertIn("<title>Bobine · topic map</title>", carte)
+        for texte in ("Zoom in", "Zoom out", "Page preview", "Read the page", "Watch the video", "Explore this topic",
+                      "Click a topic to filter the list", "written and produced by"):
+            self.assertIn(texte, carte, texte)
+        for fr in ("Zoom avant", "Aperçu de la fiche", "Lire la fiche", "Voir la vidéo", "Explorer ce thème",
+                   "écrit et réalisé par", "Clique un thème", "Aimant allumé"):
+            self.assertNotIn(fr, carte, fr)
 
 
 if __name__ == "__main__":

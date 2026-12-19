@@ -12,6 +12,23 @@
   const boutonTester = document.getElementById('tester');
   const zoneEtat = document.getElementById('etat');
 
+  const traduire = self.BobineEnvoi.traduire;
+
+  // Textes de la page : l'anglais écrit dans options.html sert de repli ; quand le
+  // navigateur fournit une autre langue (_locales), chaque élément marqué est remplacé.
+  function traduirePage() {
+    const api = self.chrome && self.chrome.i18n;
+    if (!api) return;
+    document.documentElement.lang = api.getUILanguage ? api.getUILanguage() : 'en';
+    document.title = traduire('titre_options');
+    document.querySelectorAll('[data-i18n]').forEach(function (element) {
+      element.textContent = traduire(element.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(function (element) {
+      element.setAttribute('placeholder', traduire(element.getAttribute('data-i18n-placeholder')));
+    });
+  }
+
   function afficherEtat(texte, genre) {
     zoneEtat.textContent = texte;
     zoneEtat.className = genre || '';
@@ -35,7 +52,7 @@
       champServeur.value = valeurs.serveur || '';
       champJeton.value = valeurs.jeton || '';
       if (valeurs.serveur && valeurs.jeton) {
-        afficherEtat('Déjà couplé à ' + valeurs.serveur + '. Colle une nouvelle ligne pour changer.', 'ok');
+        afficherEtat(traduire('deja_couple', valeurs.serveur), 'ok');
       }
     });
   }
@@ -43,10 +60,10 @@
   // Retourne un message d'erreur, ou '' si le formulaire est exploitable.
   function problemeFormulaire(valeurs) {
     if (!valeurs.serveur || !/^https?:\/\/[^\s/]+/i.test(valeurs.serveur)) {
-      return 'Colle la ligne de couplage affichée par activer-page-web.sh.';
+      return traduire('ligne_manquante');
     }
     if (!valeurs.jeton) {
-      return 'Il manque le jeton : colle la ligne complète (https://.../push/JETON).';
+      return traduire('jeton_manquant');
     }
     return '';
   }
@@ -61,7 +78,7 @@
   }
 
   async function tester(valeurs) {
-    afficherEtat('Test en cours...', '');
+    afficherEtat(traduire('test_en_cours'), '');
     const resultat = await self.BobineEnvoi.tester(self.fetch.bind(self), valeurs.serveur, valeurs.jeton);
     afficherEtat(resultat.texte, resultat.ok ? 'ok' : 'erreur');
     return resultat;
@@ -85,7 +102,7 @@
       return;
     }
     enregistrerValeurs(valeurs, function () {
-      afficherEtat('Enregistré. Un clic sur l\'icône enverra la page courante.', 'ok');
+      afficherEtat(traduire('enregistre'), 'ok');
     });
   }
 
@@ -105,9 +122,13 @@
   champLigne.addEventListener('keydown', function (evenement) {
     if (evenement.key === 'Enter') connecter();
   });
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', charger);
-  } else {
+  function demarrer() {
+    traduirePage();
     charger();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', demarrer);
+  } else {
+    demarrer();
   }
 })();

@@ -18,17 +18,28 @@
 
 set -u
 
+# Langue des messages : T "texte fr" "texte en" (LANGUE_INTERFACE, anglais par défaut).
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)" || exit 1
+if [ -f "$SCRIPT_DIR/page-locale.sh" ]; then
+  # shellcheck source=page-locale.sh
+  . "$SCRIPT_DIR/page-locale.sh"
+else
+  # Sans page-locale.sh : la variable d'environnement seule décide (config.env n'est pas lu).
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+fi
+TIRET="$(T $'\xe2\x80\x94' "-")"   # même octets qu'avant en français
+
 HOTE=""; VAULT="$HOME/Bobine"; NOM_TUNNEL="bobine-page"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --vault)  [ "$#" -ge 2 ] || { echo "Il manque le dossier après --vault."; exit 1; }; VAULT="$2"; shift 2 ;;
-    --tunnel) [ "$#" -ge 2 ] || { echo "Il manque le nom après --tunnel."; exit 1; }; NOM_TUNNEL="$2"; shift 2 ;;
-    -*) echo "Option inconnue : $1"; exit 1 ;;
-    *)  [ -z "$HOTE" ] || { echo "Indique un seul hôte public."; exit 1; }; HOTE="$1"; shift ;;
+    --vault)  [ "$#" -ge 2 ] || { T "Il manque le dossier après --vault." "The folder after --vault is missing."; echo; exit 1; }; VAULT="$2"; shift 2 ;;
+    --tunnel) [ "$#" -ge 2 ] || { T "Il manque le nom après --tunnel." "The name after --tunnel is missing."; echo; exit 1; }; NOM_TUNNEL="$2"; shift 2 ;;
+    -*) echo "$(T "Option inconnue :" "Unknown option:") $1"; exit 1 ;;
+    *)  [ -z "$HOTE" ] || { T "Indique un seul hôte public." "Give a single public host."; echo; exit 1; }; HOTE="$1"; shift ;;
   esac
 done
 if [ -z "$HOTE" ]; then
-  echo "Usage : ./activer-page-web.sh bobine.mon-domaine.tld [--vault ~/Bobine] [--tunnel bobine-page]"
+  echo "$(T "Usage :" "Usage:") ./activer-page-web.sh bobine.mon-domaine.tld [--vault ~/Bobine] [--tunnel bobine-page]"
   exit 1
 fi
 VAULT="${VAULT/#\~/$HOME}"
@@ -37,13 +48,13 @@ ok()   { printf '  ✓ %s\n' "$1"; }
 avis() { printf '  ⚠  %s\n' "$1"; }
 
 echo
-echo "Bobine — accès web : https://$HOTE"
+echo "Bobine $TIRET $(T "accès web :" "web access:") https://$HOTE"
 
 # ------------------------------------------------------------ 1. prérequis
 CLOUDFLARED="$(command -v cloudflared || true)"
 PYTHON="$(command -v python3 || true)"
-if [ -z "$CLOUDFLARED" ]; then avis "cloudflared introuvable — installe-le d'abord"; exit 1; fi
-if [ -z "$PYTHON" ]; then avis "python3 introuvable"; exit 1; fi
+if [ -z "$CLOUDFLARED" ]; then avis "$(T "cloudflared introuvable $TIRET installe-le d'abord" "cloudflared not found $TIRET install it first")"; exit 1; fi
+if [ -z "$PYTHON" ]; then avis "$(T "python3 introuvable" "python3 not found")"; exit 1; fi
 # Un hôte uniquement : pas d'URL, chemin, identifiants ou caractères de contrôle.
 if ! HOTE="$("$PYTHON" - "$HOTE" "$NOM_TUNNEL" <<'PYTHON'
 import re
@@ -107,29 +118,29 @@ except (OSError, ValueError, IndexError):
     sys.exit(1)
 PYTHON
 then
-  avis "Un service ou tunnel existe déjà pour un autre dossier ou a été personnalisé : rien n'est remplacé."
+  avis "$(T "Un service ou tunnel existe déjà pour un autre dossier ou a été personnalisé : rien n'est remplacé." "A service or tunnel already exists for another folder or was customised: nothing is replaced.")"
   exit 1
 fi
 for unite in bobine-page.service bobine-tunnel.service; do
   if [ ! -e "$UNIT_DIR/$unite" ] && [ "$(systemctl --user show -p LoadState --value "$unite" 2>/dev/null)" = loaded ]; then
-    avis "Un service existe ailleurs ($unite) : il est conservé."
+    avis "$(T "Un service existe ailleurs ($unite) : il est conservé." "A service exists elsewhere ($unite): it is kept.")"
     exit 1
   fi
 done
 if [ ! -f "$HOME/.cloudflared/cert.pem" ]; then
-  avis "Pas de certificat Cloudflare (~/.cloudflared/cert.pem)."
-  echo "  Lance d'abord :  cloudflared tunnel login"
+  avis "$(T "Pas de certificat Cloudflare (~/.cloudflared/cert.pem)." "No Cloudflare certificate (~/.cloudflared/cert.pem).")"
+  echo "  $(T "Lance d'abord :" "Run this first:")  cloudflared tunnel login"
   exit 1
 fi
 if [ ! -f "$VAULT/page_server.py" ]; then
-  avis "page_server.py introuvable dans $VAULT"
+  avis "$(T "page_server.py introuvable dans $VAULT" "page_server.py not found in $VAULT")"
   exit 1
 fi
 if ! systemctl --user daemon-reload 2>/dev/null; then
-  avis "systemd --user n'est pas disponible ici."
+  avis "$(T "systemd --user n'est pas disponible ici." "systemd --user is not available here.")"
   exit 1
 fi
-ok "prérequis en ordre (cloudflared, python3, certificat, page_server.py)"
+ok "$(T "prérequis en ordre (cloudflared, python3, certificat, page_server.py)" "prerequisites in order (cloudflared, python3, certificate, page_server.py)")"
 
 # ------------------------------------------------------------ 2. mot de passe
 CONFIG="$VAULT/config.env"
@@ -181,19 +192,20 @@ try:
             os.unlink(temp)
     print(new)
 except (OSError, ValueError):
-    print("Impossible de mettre à jour config.env en sécurité.", file=sys.stderr)
+    fr = os.environ.get("LANGUE_INTERFACE") == "fr"
+    print("Impossible de mettre à jour config.env en sécurité." if fr else "Unable to update config.env safely.", file=sys.stderr)
     sys.exit(1)
 PYTHON
 )"; then
-  avis "Configuration conservée : vérifie config.env avant de réessayer."
+  avis "$(T "Configuration conservée : vérifie config.env avant de réessayer." "Configuration kept: check config.env before trying again.")"
   exit 1
 fi
 if [ -n "$MDP_NOUVEAU" ]; then
-  ok "mot de passe créé dans config.env (lisible par toi seul)"
+  ok "$(T "mot de passe créé dans config.env (lisible par toi seul)" "password created in config.env (readable by you only)")"
 else
-  ok "mot de passe conservé dans config.env (lisible par toi seul)"
+  ok "$(T "mot de passe conservé dans config.env (lisible par toi seul)" "password kept in config.env (readable by you only)")"
 fi
-ok "origine publique enregistrée : https://$HOTE"
+ok "$(T "origine publique enregistrée :" "public origin saved:") https://$HOTE"
 # Jeton de l'extension : lu dans config.env, jamais passé en argument ni affiché ici.
 if ! "$PYTHON" - "$CONFIG" <<'PYTHON'
 import re
@@ -205,26 +217,26 @@ for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
 sys.exit(1)
 PYTHON
 then
-  avis "INBOX_TOKEN introuvable dans config.env : l'extension ne pourra pas se connecter."
+  avis "$(T "INBOX_TOKEN introuvable dans config.env : l'extension ne pourra pas se connecter." "INBOX_TOKEN not found in config.env: the extension will not be able to connect.")"
   exit 1
 fi
-ok "jeton de l'extension présent dans config.env (INBOX_TOKEN)"
+ok "$(T "jeton de l'extension présent dans config.env (INBOX_TOKEN)" "extension token present in config.env (INBOX_TOKEN)")"
 
 # ------------------------------------------------------------ 3. le tunnel
 if cloudflared tunnel list 2>/dev/null | awk -v n="$NOM_TUNNEL" '$2==n {trouve=1} END {exit !trouve}'; then
-  ok "tunnel « $NOM_TUNNEL » déjà présent"
+  ok "$(T "tunnel « $NOM_TUNNEL » déjà présent" "tunnel \"$NOM_TUNNEL\" already present")"
 else
-  cloudflared tunnel create "$NOM_TUNNEL" >/dev/null && ok "tunnel « $NOM_TUNNEL » créé"
+  cloudflared tunnel create "$NOM_TUNNEL" >/dev/null && ok "$(T "tunnel « $NOM_TUNNEL » créé" "tunnel \"$NOM_TUNNEL\" created")"
 fi
 UUID="$(cloudflared tunnel list 2>/dev/null | awk -v n="$NOM_TUNNEL" '$2==n {print $1; exit}')"
-if [ -z "$UUID" ]; then avis "impossible de retrouver l'identifiant du tunnel"; exit 1; fi
+if [ -z "$UUID" ]; then avis "$(T "impossible de retrouver l'identifiant du tunnel" "cannot find the tunnel identifier")"; exit 1; fi
 
 # NB : on donne toujours l'UUID au « route dns » — le CLI peut confondre les
 # tunnels quand on lui passe un nom (bug vu en vrai : CNAME vers un autre tunnel).
 if cloudflared tunnel route dns --overwrite-dns "$UUID" "$HOTE" >/dev/null 2>&1; then
   ok "route DNS → $HOTE"
 else
-  avis "la route DNS a échoué — vérifie que le domaine est bien dans ton compte Cloudflare"
+  avis "$(T "la route DNS a échoué $TIRET vérifie que le domaine est bien dans ton compte Cloudflare" "the DNS route failed $TIRET check that the domain is in your Cloudflare account")"
 fi
 
 # ------------------------------------------------------------ 4. les services
@@ -265,37 +277,38 @@ try:
           "After=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nExecStart=" +
           " ".join(map(arg, tunnel_args)) + "\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n")
 except (OSError, ValueError):
-    print("Impossible d'écrire les services en sécurité.", file=sys.stderr)
+    fr = os.environ.get("LANGUE_INTERFACE") == "fr"
+    print("Impossible d'écrire les services en sécurité." if fr else "Unable to write the services safely.", file=sys.stderr)
     sys.exit(1)
 PYTHON
 then
-  avis "Services non installés : vérifie les fichiers existants."
+  avis "$(T "Services non installés : vérifie les fichiers existants." "Services not installed: check the existing files.")"
   exit 1
 fi
-ok "configuration du tunnel écrite ($YML)"
+ok "$(T "configuration du tunnel écrite" "tunnel configuration written") ($YML)"
 systemctl --user daemon-reload
 systemctl --user enable --now bobine-page.service bobine-tunnel.service 2>/dev/null || true
 systemctl --user restart bobine-page.service bobine-tunnel.service 2>/dev/null || true
 sleep 3
-ok "services installés ($UNIT_DIR)"
+ok "$(T "services installés" "services installed") ($UNIT_DIR)"
 
 # ------------------------------------------------------------ 5. vérifications
-if systemctl --user is-active --quiet bobine-page.service; then ok "page : active"; else avis "page : inactive"; fi
-if systemctl --user is-active --quiet bobine-tunnel.service; then ok "tunnel : actif"; else avis "tunnel : inactif"; fi
+if systemctl --user is-active --quiet bobine-page.service; then ok "$(T "page : active" "page: active")"; else avis "$(T "page : inactive" "page: inactive")"; fi
+if systemctl --user is-active --quiet bobine-tunnel.service; then ok "$(T "tunnel : actif" "tunnel: active")"; else avis "$(T "tunnel : inactif" "tunnel: inactive")"; fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8786/health 2>/dev/null || true)"
-if [ "$CODE" = "200" ]; then ok "page locale : 200"; else avis "page locale : $CODE"; fi
+if [ "$CODE" = "200" ]; then ok "$(T "page locale : 200" "local page: 200")"; else avis "$(T "page locale :" "local page:") $CODE"; fi
 CODE_PUB="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOTE/" 2>/dev/null || true)"
-if [ "$CODE_PUB" = "401" ]; then ok "page publique : 401 (protégée par mot de passe)"; else avis "page publique : $CODE_PUB (attendu 401 — si 404, relance le script)"; fi
+if [ "$CODE_PUB" = "401" ]; then ok "$(T "page publique : 401 (protégée par mot de passe)" "public page: 401 (protected by a password)")"; else avis "$(T "page publique : $CODE_PUB (attendu 401 $TIRET si 404, relance le script)" "public page: $CODE_PUB (expected 401 $TIRET if 404, run the script again)")"; fi
 
 echo
 if [ -n "$MDP_NOUVEAU" ]; then
-  echo "  ➜ TON MOT DE PASSE (note-le, le navigateur te le demandera) : $MDP_NOUVEAU"
-  echo "    (il est aussi dans $CONFIG, ligne PAGE_PASSWORD — modifiable à tout moment)"
+  echo "  ➜ $(T "TON MOT DE PASSE (note-le, le navigateur te le demandera) :" "YOUR PASSWORD (write it down, the browser will ask for it):") $MDP_NOUVEAU"
+  echo "    $(T "(il est aussi dans $CONFIG, ligne PAGE_PASSWORD $TIRET modifiable à tout moment)" "(it is also in $CONFIG, line PAGE_PASSWORD $TIRET editable at any time)")"
 else
-  echo "  ➜ Mot de passe : celui déjà présent dans $CONFIG (ligne PAGE_PASSWORD)"
+  echo "  ➜ $(T "Mot de passe : celui déjà présent dans $CONFIG (ligne PAGE_PASSWORD)" "Password: the one already in $CONFIG (line PAGE_PASSWORD)")"
 fi
 echo
-echo "  Ouvre :  https://$HOTE"
+echo "  $(T "Ouvre :" "Open:")  https://$HOTE"
 # Ligne de couplage de l'extension : https://<hôte>/push/<jeton> (jeton relu dans config.env).
 LIGNE_EXTENSION="$("$PYTHON" - "$CONFIG" "$HOTE" <<'PYTHON'
 import re
@@ -312,13 +325,13 @@ PYTHON
 )"
 if [ -n "$LIGNE_EXTENSION" ]; then
   echo
-  echo "  Extension Chrome (ordinateur)"
-  echo "    Colle cette ligne dans l'extension : $LIGNE_EXTENSION"
-  echo "    Puis clique sur Connecter. Sur la page d'une vidéo, un clic sur l'icône l'envoie à Bobine."
+  echo "  $(T "Extension Chrome (ordinateur)" "Chrome extension (desktop)")"
+  echo "    $(T "Colle cette ligne dans l'extension :" "Paste this line into the extension:") $LIGNE_EXTENSION"
+  echo "    $(T "Puis clique sur Connecter. Sur la page d'une vidéo, un clic sur l'icône l'envoie à Bobine." "Then click Connect. On a video page, one click on the icon sends it to Bobine.")"
 else
-  avis "ligne de couplage de l'extension indisponible : vérifie INBOX_TOKEN dans $CONFIG"
+  avis "$(T "ligne de couplage de l'extension indisponible : vérifie INBOX_TOKEN dans $CONFIG" "extension pairing line unavailable: check INBOX_TOKEN in $CONFIG")"
 fi
 echo
-echo "  Pour tout retirer :"
+echo "  $(T "Pour tout retirer :" "To remove everything:")"
 echo "    systemctl --user disable --now bobine-page.service bobine-tunnel.service"
 echo "    cloudflared tunnel delete $NOM_TUNNEL"

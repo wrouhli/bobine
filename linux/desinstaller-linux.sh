@@ -22,9 +22,22 @@ etape() { printf "\n${VIOLET}${GRAS}  ── %s${FIN}\n" "$1"; }
 note()  { printf "  ${FONCE}%s${FIN}\n" "$1"; }
 avis()  { printf "  ${JAUNE}⚠${FIN}  %s\n" "$1"; }
 
+# Langue des messages : T "texte fr" "texte en" (LANGUE_INTERFACE, anglais par défaut).
+# ok/note/avis ci-dessus sont déjà définis : page-locale.sh ne les remplace pas.
+# shellcheck disable=SC2034  # lu par page-locale.sh (dossier de config.env)
+SCRIPT_DIR="$VAULT"
+if [ -f "$VAULT/page-locale.sh" ]; then
+  # shellcheck source=page-locale.sh
+  . "$VAULT/page-locale.sh"
+else
+  # Sans page-locale.sh : la variable d'environnement seule décide (config.env n'est pas lu).
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+fi
+TIRET="$(T $'\xe2\x80\x94' "-")"   # même octets qu'avant en français
+
 confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
   local defaut="${2:-o}" invite reponse
-  if [ "$defaut" = "o" ]; then invite="O/n"; else invite="o/N"; fi
+  if [ "$defaut" = "o" ]; then invite="$(T "O/n" "Y/n")"; else invite="$(T "o/N" "y/N")"; fi
   printf "  ${CYAN}➜${FIN} %s ${FONCE}[%s]${FIN} : " "$1" "$invite" >&2
   read -r reponse || true
   if [ -z "$reponse" ]; then reponse="$defaut"; fi
@@ -37,23 +50,23 @@ confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
 affiche() { printf '%s' "${1/#$HOME/~}"; }
 
 case "$VAULT" in
-  "$HOME"|/) avis "Chemin inattendu ($VAULT) — abandon."; exit 1 ;;
+  "$HOME"|/) avis "$(T "Chemin inattendu ($VAULT) $TIRET abandon." "Unexpected path ($VAULT) $TIRET aborting.")"; exit 1 ;;
 esac
 
 # ------------------------------------------------------------------ accueil
-printf "\n${VIOLET}${GRAS}  Bobine — désinstallation${FIN}\n"
-printf "  ${FONCE}Ce dossier : %s${FIN}\n" "$(affiche "$VAULT")"
+printf "\n${VIOLET}${GRAS}  Bobine %s %s${FIN}\n" "$TIRET" "$(T "désinstallation" "uninstall")"
+printf "  ${FONCE}%s %s${FIN}\n" "$(T "Ce dossier :" "This folder:")" "$(affiche "$VAULT")"
 
 if [ ! -f "$VAULT/watch-linux.sh" ] || [ ! -f "$VAULT/ingest.py" ]; then
-  avis "Ce dossier n'a pas l'air d'être un dossier Bobine (watch-linux.sh / ingest.py introuvables)."
-  if ! confirmer "Continuer quand même ?" "n"; then
-    echo "  Rien n'a été touché."
+  avis "$(T "Ce dossier n'a pas l'air d'être un dossier Bobine (watch-linux.sh / ingest.py introuvables)." "This folder does not look like a Bobine folder (watch-linux.sh / ingest.py not found).")"
+  if ! confirmer "$(T "Continuer quand même ?" "Continue anyway?")" "n"; then
+    echo "  $(T "Rien n'a été touché." "Nothing was touched.")"
     exit 1
   fi
 fi
 
-note "Au programme : arrêter le réveil automatique, le serveur de liens et la page web."
-note "Tes vidéos locales et tous tes autres fichiers restent en place."
+note "$(T "Au programme : arrêter le réveil automatique, le serveur de liens et la page web." "Plan: stop the automatic wake-up, the link server and the web page.")"
+note "$(T "Tes vidéos locales et tous tes autres fichiers restent en place." "Your local videos and all your other files stay in place.")"
 
 # Reconnaître des arguments complets, après décodage systemd (pas du shell).
 # Tout format ambigu/personnalisé, lien ou surcharge reste volontairement intact.
@@ -180,7 +193,7 @@ PYTHON
 }
 
 # ------------------------------------------------- 1. le réveil automatique
-etape "1/3 — Le réveil automatique (systemd)"
+etape "1/3 $TIRET $(T "Le réveil automatique (systemd)" "The automatic wake-up (systemd)")"
 UNIT_DIR="$HOME/.config/systemd/user"
 SERVICES_CONSERVES="non"
 if service_de_ce_dossier "$UNIT_DIR/bobine-watch.service" watch-linux.sh; then
@@ -189,26 +202,26 @@ if service_de_ce_dossier "$UNIT_DIR/bobine-watch.service" watch-linux.sh; then
   systemctl --user stop bobine-watch.service 2>/dev/null || true
   rm -f "$UNIT_DIR/bobine-watch.service" "$UNIT_DIR/bobine-watch.timer" "$UNIT_DIR/bobine-watch.path"
   systemctl --user daemon-reload 2>/dev/null || true
-  ok "Réveil retiré (plus de passage automatique ni instantané)."
+  ok "$(T "Réveil retiré (plus de passage automatique ni instantané)." "Wake-up removed (no more automatic or instant runs).")"
 elif [ -e "$UNIT_DIR/bobine-watch.service" ] || [ -L "$UNIT_DIR/bobine-watch.service" ]; then
   SERVICES_CONSERVES="oui"
-  note "Un réveil existe, mais il surveille un autre dossier — je n'y touche pas."
+  note "$(T "Un réveil existe, mais il surveille un autre dossier $TIRET je n'y touche pas." "A wake-up exists, but it watches another folder $TIRET I am not touching it.")"
 else
-  note "Pas de réveil installé — rien à retirer."
+  note "$(T "Pas de réveil installé $TIRET rien à retirer." "No wake-up installed $TIRET nothing to remove.")"
 fi
 
 # --------------------------------------------------- 2. le serveur de liens
-etape "2/3 — Le serveur de liens (facultatif)"
+etape "2/3 $TIRET $(T "Le serveur de liens (facultatif)" "The link server (optional)")"
 if service_de_ce_dossier "$UNIT_DIR/bobine-inbox.service" inbox_server.py; then
   systemctl --user disable --now bobine-inbox.service 2>/dev/null || true
   rm -f "$UNIT_DIR/bobine-inbox.service"
   systemctl --user daemon-reload 2>/dev/null || true
-  ok "Serveur de liens retiré."
+  ok "$(T "Serveur de liens retiré." "Link server removed.")"
 else
   if [ -e "$UNIT_DIR/bobine-inbox.service" ] || [ -L "$UNIT_DIR/bobine-inbox.service" ]; then
     SERVICES_CONSERVES="oui"
   fi
-  note "Pas de serveur de liens pour ce dossier — rien à retirer."
+  note "$(T "Pas de serveur de liens pour ce dossier $TIRET rien à retirer." "No link server for this folder $TIRET nothing to remove.")"
 fi
 
 # ------------------------------------------ 2bis. la page web (page_server)
@@ -225,46 +238,47 @@ if service_de_ce_dossier "$UNIT_DIR/bobine-page.service" page_server.py; then
     systemctl --user disable --now bobine-page.service 2>/dev/null || true
     if [ -e "$UNIT_DIR/bobine-tunnel.service" ] || [ -L "$UNIT_DIR/bobine-tunnel.service" ]; then
       SERVICES_CONSERVES="oui"
-      note "Tunnel non reconnu pour ce dossier : il est conservé."
+      note "$(T "Tunnel non reconnu pour ce dossier : il est conservé." "Tunnel not recognised for this folder: it is kept.")"
     fi
   fi
   rm -f "$UNIT_DIR/bobine-page.service"
   systemctl --user daemon-reload 2>/dev/null || true
-  ok "Page web retirée."
+  ok "$(T "Page web retirée." "Web page removed.")"
   if [ "$TUNNEL_RETIRE" = oui ]; then
-    note "Le tunnel « bobine-page » reste côté Cloudflare : pour l'effacer aussi,  cloudflared tunnel delete bobine-page"
+    note "$(T "Le tunnel « bobine-page » reste côté Cloudflare : pour l'effacer aussi,  cloudflared tunnel delete bobine-page" "The \"bobine-page\" tunnel stays on the Cloudflare side: to delete it too,  cloudflared tunnel delete bobine-page")"
   fi
 else
   for unite in bobine-page.service bobine-tunnel.service; do
     if [ -e "$UNIT_DIR/$unite" ] || [ -L "$UNIT_DIR/$unite" ]; then SERVICES_CONSERVES="oui"; fi
   done
-  note "Pas de page web pour ce dossier — rien à retirer."
+  note "$(T "Pas de page web pour ce dossier $TIRET rien à retirer." "No web page for this folder $TIRET nothing to remove.")"
 fi
 
 # --------------------------------------------------- 3. les fichiers conservés
-etape "3/3 : Tes fichiers restent en place"
+etape "3/3 : $(T "Tes fichiers restent en place" "Your files stay in place")"
 if [ "$SERVICES_CONSERVES" = oui ]; then
-  note "Des services non reconnus ont été conservés : leur arrêt n’est pas confirmé."
+  note "$(T "Des services non reconnus ont été conservés : leur arrêt n’est pas confirmé." "Unrecognised services were kept: their shutdown is not confirmed.")"
 else
-  note "Bobine est arrêté pour ce dossier."
+  note "$(T "Bobine est arrêté pour ce dossier." "Bobine is stopped for this folder.")"
 fi
-note "Toutes tes vidéos locales et tes autres fichiers sont conservés."
-note "Après avoir vérifié son contenu, tu peux supprimer toi-même ce dossier :"
+note "$(T "Toutes tes vidéos locales et tes autres fichiers sont conservés." "All your local videos and your other files are kept.")"
+note "$(T "Après avoir vérifié son contenu, tu peux supprimer toi-même ce dossier :" "After checking its contents, you can delete this folder yourself:")"
 note "$(affiche "$VAULT")"
 
 # ------------------------------------------------------------------- au revoir
 echo
 if [ -t 1 ]; then
-  printf "   ${FONCE}🎞️  Rembobinage…${FIN}"
+  REMBOBINAGE="$(T "Rembobinage…" "Rewinding…")"
+  printf "   ${FONCE}🎞️  %s${FIN}" "$REMBOBINAGE"
   for c in ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷; do
-    printf "\r   ${FONCE}🎞️  Rembobinage…${FIN} ${VIOLET}${c}${FIN}"
+    printf "\r   ${FONCE}🎞️  %s${FIN} ${VIOLET}${c}${FIN}" "$REMBOBINAGE"
     sleep 0.07
   done
   printf "\r%*s\r" 36 ""
 fi
 if [ "$SERVICES_CONSERVES" = oui ]; then
-  ok "Services reconnus retirés ; services non reconnus et fichiers locaux conservés."
+  ok "$(T "Services reconnus retirés ; services non reconnus et fichiers locaux conservés." "Recognised services removed; unrecognised services and local files kept.")"
 else
-  printf "${VERT}${GRAS}  ✓ C'est fait : Bobine est arrêté, tes fichiers locaux sont conservés.${FIN}\n"
+  printf "${VERT}${GRAS}  ✓ %s${FIN}\n" "$(T "C'est fait : Bobine est arrêté, tes fichiers locaux sont conservés." "Done: Bobine is stopped, your local files are kept.")"
 fi
-printf "   ${FONCE}(si un jour tu veux revenir : https://github.com/wrouhli/bobine)${FIN}\n\n"
+printf "   ${FONCE}(%s https://github.com/wrouhli/bobine)${FIN}\n\n" "$(T "si un jour tu veux revenir :" "if you ever want to come back:")"

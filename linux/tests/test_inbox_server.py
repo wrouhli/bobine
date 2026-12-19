@@ -7,14 +7,34 @@ Lancement (aucune dépendance à installer) :
     python3 -m unittest discover -s tests
 """
 
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import inbox_server  # noqa: E402
+
+
+_LANGUE_AVANT = None
+
+
+def setUpModule():
+    """Ces tests vérifient les textes français : le défaut est l'anglais, on pose fr.
+    (Pas de mock.patch.start() : mock.patch.stopall() des tests l'annulerait.)"""
+    global _LANGUE_AVANT
+    _LANGUE_AVANT = os.environ.get("LANGUE_INTERFACE")
+    os.environ["LANGUE_INTERFACE"] = "fr"
+
+
+def tearDownModule():
+    if _LANGUE_AVANT is None:
+        os.environ.pop("LANGUE_INTERFACE", None)
+    else:
+        os.environ["LANGUE_INTERFACE"] = _LANGUE_AVANT
 
 
 class LiensDuCorps(unittest.TestCase):
@@ -145,3 +165,68 @@ class HealthJeton(unittest.TestCase):
     def test_bearer_faux_ou_vide(self):
         self.assertEqual(self.health("Bearer faux"), 401)
         self.assertEqual(self.health("Bearer "), 401)
+
+
+class MessagesLangue(unittest.TestCase):
+    """Réponses visibles de la boîte à liens : anglais par défaut, français par LANGUE_INTERFACE."""
+
+    def setUp(self):
+        import threading
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.vault = Path(self.tmp.name)
+        self.serveur = inbox_server.ThreadingHTTPServer(("127.0.0.1", 0), inbox_server.BoiteHandler)
+        self.serveur.jeton = "bon-jeton"
+        self.serveur.inbox = self.vault / "inbox.txt"
+        self.serveur.vault = self.vault
+        fil = threading.Thread(target=self.serveur.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        fil.start()
+
+        def fermer():
+            self.serveur.shutdown()
+            self.serveur.server_close()
+            fil.join(timeout=2)
+        self.addCleanup(fermer)
+
+    def appel(self, env, methode, chemin, corps=None, bearer="bon-jeton"):
+        import http.client
+        entetes = {"Authorization": "Bearer " + bearer} if bearer else {}
+        with mock.patch.dict(os.environ, env, clear=True):
+            connexion = http.client.HTTPConnection("127.0.0.1", self.serveur.server_address[1], timeout=2)
+            try:
+                connexion.request(methode, chemin, body=corps, headers=entetes)
+                reponse = connexion.getresponse()
+                return reponse.status, reponse.read().decode("utf-8").strip()
+            finally:
+                connexion.close()
+
+    def test_anglais_par_defaut(self):
+        self.assertEqual(self.appel({}, "POST", "/push", "x", bearer=""), (401, "missing or invalid token"))
+        self.assertEqual(self.appel({}, "POST", "/push", "aucun lien"),
+                         (400, "no Instagram/TikTok/YouTube/Facebook link recognised"))
+        self.assertEqual(self.appel({}, "POST", "/push", "https://youtu.be/AAA111"), (202, "1 link(s) added to the inbox"))
+        self.assertEqual(self.appel({}, "GET", "/nimporte-quoi")[1], "unknown")
+        self.assertEqual(self.appel({}, "POST", "/ailleurs", "x")[1], "unknown, use POST /push")
+        statut, page = self.appel({}, "GET", "/")
+        self.assertEqual(statut, 200)
+        self.assertIn("link inbox", page)
+        self.assertEqual(self.appel({}, "GET", "/health"), (200, "ok"))
+
+    def test_francais_par_variable(self):
+        env = {"LANGUE_INTERFACE": "fr"}
+        self.assertEqual(self.appel(env, "POST", "/push", "x", bearer=""), (401, "jeton manquant ou invalide"))
+        self.assertEqual(self.appel(env, "POST", "/push", "https://youtu.be/AAA111"),
+                         (202, "1 lien(s) ajouté(s) à la boîte"))
+        self.assertEqual(self.appel(env, "POST", "/ailleurs", "x")[1], "inconnu \u2014 utilise POST /push")
+
+    def test_francais_par_config_env_du_vault(self):
+        (self.vault / "config.env").write_text("LANGUE_INTERFACE=fr\n", encoding="utf-8")
+        self.assertEqual(self.appel({}, "POST", "/push", "x", bearer=""), (401, "jeton manquant ou invalide"))
+        (self.vault / "config.env").write_text("LANGUE_INTERFACE=en\n", encoding="utf-8")
+        self.assertEqual(self.appel({}, "POST", "/push", "x", bearer=""), (401, "missing or invalid token"))
+
+    def test_statuts_inchanges_dans_les_deux_langues(self):
+        for env in ({}, {"LANGUE_INTERFACE": "fr"}):
+            self.assertEqual(self.appel(env, "POST", "/push", "x", bearer="")[0], 401)
+            self.assertEqual(self.appel(env, "POST", "/push", "aucun lien")[0], 400)
+            self.assertEqual(self.appel(env, "GET", "/zzz")[0], 404)
