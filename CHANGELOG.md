@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Carte des thèmes** : `generate_page.py` n'échoue plus quand `numpy` manque (python système) : `vault.html` est écrit, `graph.html` reste tel quel avec un message, au lieu d'une erreur qui faisait croire que la page n'avait pas été actualisée.
 - **Fiches** : sur la page servie, « Supprimer la fiche » retire une fiche de la bibliothèque et conserve ses fichiers dans la corbeille.
 
 - **Fiches** : le bouton « Télécharger la fiche » exporte en Markdown le résumé, le mémo, la description, la transcription et les métadonnées, même hors ligne.
