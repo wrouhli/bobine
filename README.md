@@ -39,6 +39,7 @@ You share a video from your iPhone. A few minutes later, Bobine has downloaded i
 - [Importing an Instagram export](#importing-an-instagram-export)
 - [The costs](#the-costs)
 - [Troubleshooting: the classics](#troubleshooting-the-classics)
+- [Checking your vault's status](#checking-your-vaults-status)
 - [Updating Bobine](#updating-bobine)
 - [Uninstalling Bobine](#uninstalling-bobine)
 - [Project structure](#project-structure)
@@ -281,6 +282,16 @@ cd ~/Bobine        # your vault folder (the location you chose)
 
 
 </details>
+
+## Checking your vault's status
+
+One command, from your Bobine folder, to see whether everything is running:
+
+```
+./statut.sh
+```
+
+It shows the vault name and folder, the state of the schedule (active, inactive or not installed), the last run, the number of indexed cards and pending summaries, whether the summary key is present (yes or no, never its value), the latest failures from `journal.json` (tokens masked) and the path of `logs/watch.log`. It changes nothing: no file is created or modified. For another folder: `./statut.sh --vault ~/Bobine`. The language follows `LANGUE_INTERFACE` in `config.env`.
 
 ## Updating Bobine
 
