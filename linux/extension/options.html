@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Envoyer à Bobine · Options</title>
+  <title>Send to Bobine · Options</title>
   <style>
     :root { --ambre: #FEC90A; --noir: #111111; --gris: #5f6368; --bord: #d8d8d8; }
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 18px;
@@ -25,28 +25,28 @@
   </style>
 </head>
 <body>
-  <h1>Envoyer à Bobine</h1>
-  <p class="aide">Un clic sur l'icône envoie la page que tu regardes dans ta boîte à liens Bobine.</p>
+  <h1 data-i18n="nom">Send to Bobine</h1>
+  <p class="aide" data-i18n="aide_intro">One click on the icon sends the page you are viewing to your Bobine link inbox.</p>
 
-  <label for="ligne">Ligne de couplage</label>
-  <input id="ligne" type="text" placeholder="https://ton-domaine/push/..." autocomplete="off" spellcheck="false">
-  <p class="aide" style="margin-top:4px">Sur ton serveur, <code>./activer-page-web.sh ton-domaine.tld</code> affiche cette ligne. Colle-la ici, puis clique sur Connecter.</p>
+  <label for="ligne" data-i18n="ligne_label">Pairing line</label>
+  <input id="ligne" type="text" data-i18n-placeholder="ligne_placeholder" placeholder="https://your-domain/push/..." autocomplete="off" spellcheck="false">
+  <p class="aide" style="margin-top:4px"><span data-i18n="aide_ligne_debut">On your server,</span> <code data-i18n="aide_ligne_code">./activer-page-web.sh your-domain.tld</code> <span data-i18n="aide_ligne_fin">prints this line. Paste it here, then click Connect.</span></p>
 
   <div class="actions">
-    <button id="connecter" class="principal" type="button">Connecter</button>
+    <button id="connecter" class="principal" type="button" data-i18n="connecter">Connect</button>
   </div>
 
   <details id="reglages">
-    <summary>Réglages manuels</summary>
-    <label for="serveur">Adresse du serveur</label>
-    <input id="serveur" type="url" placeholder="https://ton-serveur.exemple" autocomplete="off" spellcheck="false">
+    <summary data-i18n="reglages_manuels">Manual settings</summary>
+    <label for="serveur" data-i18n="serveur_label">Server address</label>
+    <input id="serveur" type="url" data-i18n-placeholder="serveur_placeholder" placeholder="https://your-server.example" autocomplete="off" spellcheck="false">
 
-    <label for="jeton">Jeton (<code>INBOX_TOKEN</code>)</label>
-    <input id="jeton" type="password" placeholder="jeton de config.env" autocomplete="off" spellcheck="false">
+    <label for="jeton"><span data-i18n="jeton_label">Token</span> (<code>INBOX_TOKEN</code>)</label>
+    <input id="jeton" type="password" data-i18n-placeholder="jeton_placeholder" placeholder="token from config.env" autocomplete="off" spellcheck="false">
 
     <div class="actions">
-      <button id="enregistrer" type="button">Enregistrer</button>
-      <button id="tester" type="button">Tester la connexion</button>
+      <button id="enregistrer" type="button" data-i18n="enregistrer">Save</button>
+      <button id="tester" type="button" data-i18n="tester">Test the connection</button>
     </div>
   </details>
   <div id="etat" role="status"></div>

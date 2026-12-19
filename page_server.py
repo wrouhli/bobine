@@ -61,6 +61,25 @@ ENTETE_PROFIL = (
     "# Ce texte est envoyé à ton service d'IA avec les demandes de résumé : évite les informations sensibles.\n"
     "\n"
 )
+# Le même en-tête en anglais (celui de install.sh en mode en).
+ENTETE_PROFIL_EN = (
+    "# Your Bobine profile (optional).\n"
+    "# Write a few lines about yourself: what you do, what you look for in your videos.\n"
+    "# Bobine uses it for the \"For you\" block of each note.\n"
+    "# Lines starting with # are explanations: they are never read.\n"
+    "# This text is sent to your AI service with the summary requests: avoid sensitive information.\n"
+    "\n"
+)
+
+
+def langue_serveur(vault):
+    """Langue de l'interface : même couple de dossiers que charger_config."""
+    dossiers = [Path(__file__).resolve().parent] + ([vault] if vault else [])
+    return generate_page.langue_interface(*dossiers)
+
+
+def entete_profil(vault):
+    return ENTETE_PROFIL if langue_serveur(vault) == "fr" else ENTETE_PROFIL_EN
 
 
 class ErreurProfil(Exception):
@@ -119,7 +138,7 @@ def ecrire_profil(vault, texte):
     try:
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as flux:
-            flux.write(ENTETE_PROFIL + (texte + "\n" if texte else ""))
+            flux.write(entete_profil(vault) + (texte + "\n" if texte else ""))
             flux.flush()
             os.fsync(flux.fileno())
         os.replace(temporaire, chemin)
@@ -562,8 +581,12 @@ class PageHandler(BaseHTTPRequestHandler):
     def _json(self, code, donnees, entetes=None):
         self._repondre(code, json.dumps(donnees, ensure_ascii=False).encode("utf-8"), entetes=entetes)
 
+    def _tr(self, texte_fr):
+        """Texte dans la langue de l'interface, relue à chaque réponse (config.env)."""
+        return generate_page.traduire(texte_fr, langue_serveur(self.server.vault))
+
     def _erreur(self, statut, message, code, entetes=None):
-        self._json(statut, {"erreur": message, "code": code}, entetes)
+        self._json(statut, {"erreur": self._tr(message), "code": code}, entetes)
 
     def _auth(self):
         if not acces_autorise(self.server.mot_de_passe, self._unique("Authorization") or ""):
@@ -611,7 +634,7 @@ class PageHandler(BaseHTTPRequestHandler):
                 attendu = self.server.jeton_depot()
                 fourni = entete[len("Bearer "):].strip()
                 if not (attendu and fourni and hmac.compare_digest(fourni.encode(), attendu.encode())):
-                    self._repondre(401, "jeton manquant ou invalide", "text/plain; charset=utf-8")
+                    self._repondre(401, self._tr("jeton manquant ou invalide"), "text/plain; charset=utf-8")
                     return
             self._repondre(200, "ok", "text/plain; charset=utf-8")
             return
@@ -696,23 +719,23 @@ class PageHandler(BaseHTTPRequestHandler):
             return
         attendu = self.server.jeton_depot()
         if not attendu:
-            self._repondre(503, "INBOX_TOKEN absent de config.env", "text/plain; charset=utf-8")
+            self._repondre(503, self._tr("INBOX_TOKEN absent de config.env"), "text/plain; charset=utf-8")
             return
         fourni = self._jeton_push(chemin, requete)
         if not fourni or not hmac.compare_digest(fourni.encode("utf-8"), attendu.encode("utf-8")):
-            self._repondre(401, "jeton manquant ou invalide", "text/plain; charset=utf-8")
+            self._repondre(401, self._tr("jeton manquant ou invalide"), "text/plain; charset=utf-8")
             return
         longueur = self._unique("Content-Length")
         if (self.headers.get_all("Transfer-Encoding") or not longueur or not longueur.isascii()
                 or not longueur.isdecimal() or len(longueur) > 8
                 or not 1 <= int(longueur) <= MAX_CORPS_PUSH):
-            self._repondre(400, "corps vide ou trop grand", "text/plain; charset=utf-8")
+            self._repondre(400, self._tr("corps vide ou trop grand"), "text/plain; charset=utf-8")
             return
         corps = self.rfile.read(int(longueur)).decode("utf-8", errors="ignore")
         self._entree_finie()
         liens = liens_du_corps(corps)
         if not liens:
-            self._repondre(400, "aucun lien Instagram/TikTok/YouTube/Facebook reconnu",
+            self._repondre(400, self._tr("aucun lien Instagram/TikTok/YouTube/Facebook reconnu"),
                            "text/plain; charset=utf-8")
             return
         try:
@@ -722,21 +745,21 @@ class PageHandler(BaseHTTPRequestHandler):
                 for lien in liens:
                     f.write(lien + "\n")
         except OSError:
-            self._repondre(500, "la boîte à liens n'est pas accessible en écriture",
+            self._repondre(500, self._tr("la boîte à liens n'est pas accessible en écriture"),
                            "text/plain; charset=utf-8")
             return
-        self._repondre(202, "%d lien(s) ajouté(s) à la boîte" % len(liens), "text/plain; charset=utf-8")
+        self._repondre(202, self._tr("%d lien(s) ajouté(s) à la boîte") % len(liens), "text/plain; charset=utf-8")
 
     def do_POST(self):
         morceaux = urlsplit(self.path)
         if morceaux.path == "/push" or morceaux.path.startswith("/push/"):
             if morceaux.path.count("/") > 2:
-                self._repondre(404, "inconnu", "text/plain; charset=utf-8")
+                self._repondre(404, self._tr("inconnu"), "text/plain; charset=utf-8")
             else:
                 self._post_push(morceaux.path, morceaux.query)
             return
         if morceaux.path.startswith("/push"):
-            self._repondre(404, "inconnu", "text/plain; charset=utf-8")
+            self._repondre(404, self._tr("inconnu"), "text/plain; charset=utf-8")
             return
         if not self._auth():
             return
@@ -839,6 +862,9 @@ class PageHandler(BaseHTTPRequestHandler):
                 demander._journaliser_erreur(self.server.vault, "indisponible", erreur)
                 self._erreur(503, "Bobine n'a pas pu répondre. Réessaie dans un instant.", "indisponible")
                 return
+            if isinstance(reponse, dict) and reponse.get("reponse") == demander.SANS_INFORMATION:
+                # La phrase « aucune source » est écrite en français par demander.py.
+                reponse = dict(reponse, reponse=self._tr(demander.SANS_INFORMATION))
             self._json(200, reponse)
         finally:
             if verrou_fichier is not None:
@@ -947,17 +973,19 @@ PageHandler._post_profil = _post_profil_methode
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Bobine : ta page et tes questions, chez toi.")
+    avant = langue_serveur(None)   # l'aide s'affiche avant de connaître --vault
+    ap = argparse.ArgumentParser(description=generate_page.traduire("Bobine : ta page et tes questions, chez toi.", avant))
     ap.add_argument("--vault", default=str(Path(__file__).resolve().parent))
     ap.add_argument("--password", default=None)
     ap.add_argument("--sans-mot-de-passe", action="store_true")
-    ap.add_argument("--local", action="store_true", help="Mac : écoute exclusivement sur 127.0.0.1")
+    ap.add_argument("--local", action="store_true", help=generate_page.traduire("Mac : écoute exclusivement sur 127.0.0.1", avant))
     ap.add_argument("--port", type=int, default=8786)
     ap.add_argument("--bind", default="127.0.0.1")
     args = ap.parse_args()
     vault = Path(args.vault).expanduser().resolve()
+    langue = langue_serveur(vault)
     if not vault.is_dir():
-        print("Le dossier Bobine n'existe pas.")
+        print(generate_page.traduire("Le dossier Bobine n'existe pas.", langue))
         return 1
     try:
         cfg = charger_config(Path(__file__).resolve().parent, vault)
@@ -968,15 +996,15 @@ def main():
                                 origine="" if args.local else cfg.get("PAGE_ORIGIN", ""),
                                 amont=args.sans_mot_de_passe)
     except (ValueError, OSError) as erreur:
-        print("La page n'a pas pu démarrer. Vérifie son adresse, son port et sa protection.")
+        print(generate_page.traduire("La page n'a pas pu démarrer. Vérifie son adresse, son port et sa protection.", langue))
         if isinstance(erreur, ValueError):
-            print(str(erreur))
+            print(generate_page.traduire(str(erreur), langue))
         return 1
     if args.sans_mot_de_passe and not args.local:
-        print("Protection en amont requise : garde ton contrôle d'accès devant le serveur.")
+        print(generate_page.traduire("Protection en amont requise : garde ton contrôle d'accès devant le serveur.", langue))
     if not args.local and not serveur.origine_publique:
-        print("Lecture disponible. Pour Demander à distance, renseigne PAGE_ORIGIN dans config.env.")
-    print("Bobine : la page est prête sur le port " + str(serveur.server_address[1]) + ".")
+        print(generate_page.traduire("Lecture disponible. Pour Demander à distance, renseigne PAGE_ORIGIN dans config.env.", langue))
+    print(generate_page.traduire("Bobine : la page est prête sur le port ", langue) + str(serveur.server_address[1]) + ".")
     try:
         serveur.serve_forever()
     except KeyboardInterrupt:

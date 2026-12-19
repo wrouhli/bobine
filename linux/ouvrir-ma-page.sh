@@ -17,7 +17,9 @@ ouvrir_si_ecran() {
   fi
 }
 if [ ! -f "$SCRIPT_DIR/page-locale.sh" ]; then
-  printf '  Ta page : %s\n' "$SCRIPT_DIR/vault.html"
+  # Sans page-locale.sh, pas de T : la langue est lue ici (environnement, puis config.env).
+  _l="${LANGUE_INTERFACE:-$(grep -m1 '^LANGUE_INTERFACE=' "$SCRIPT_DIR/config.env" 2>/dev/null | cut -d= -f2- | tr -d '"')}"
+  if [ "$_l" = fr ]; then printf '  Ta page : %s\n' "$SCRIPT_DIR/vault.html"; else printf '  Your page: %s\n' "$SCRIPT_DIR/vault.html"; fi
   ouvrir_si_ecran "$SCRIPT_DIR/vault.html"
   exit 0
 fi
@@ -31,16 +33,16 @@ if choisir_python; then
   if [ "$(lire_demander)" = oui ] && [ -f "$UNITE_PAGE" ] && unite_page_appartient "$UNITE_PAGE"; then
     if ! page_active; then
       systemctl --user start bobine-page.service 2>/dev/null || true
-      attendre_page || avis "Ta page met du temps à démarrer : réessaie dans un instant."
+      attendre_page || avis "$(T "Ta page met du temps à démarrer : réessaie dans un instant." "Your page is taking a while to start: try again in a moment.")"
     fi
-    printf '\n  Ta page Bobine (avec Demander)\n'
+    printf '\n  %s\n' "$(T "Ta page Bobine (avec Demander)" "Your Bobine page (with Ask)")"
     annoncer_adresse
     ouvrir_si_ecran "$ADRESSE_PAGE_LOCALE"
     exit 0
   fi
 fi
 PAGE="$(page_fichier)"
-printf '\n  Ta page Bobine : %s\n' "$PAGE"
-note "Pour la lire sur ton ordinateur :  scp $(id -un 2>/dev/null || echo toi)@ton-serveur:$(printf '%q' "$PAGE") ."
+printf '\n  %s %s\n' "$(T "Ta page Bobine :" "Your Bobine page:")" "$PAGE"
+note "$(T "Pour la lire sur ton ordinateur :" "To read it on your computer:")  scp $(id -un 2>/dev/null || echo "$(T toi you)")@$(T ton-serveur your-server):$(printf '%q' "$PAGE") ."
 ouvrir_si_ecran "$PAGE"
 exit 0

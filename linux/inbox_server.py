@@ -34,6 +34,14 @@ from urllib.parse import unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # Fonctions pures partagées avec page_server.py : une seule source (ingest.py).
 from ingest import MOTIF_LIEN, extraire_texte, jeton_de_config, liens_du_corps, masquer_jeton  # noqa: F401
+# Langue de l'interface (LANGUE_INTERFACE) : un seul helper, celui de generate_page.py.
+from generate_page import langue_interface, traduire  # noqa: E402
+
+
+def langue_boite(vault=None):
+    """« en » ou « fr » : environnement, puis config.env du script et du vault."""
+    dossiers = [Path(__file__).resolve().parent] + ([vault] if vault else [])
+    return langue_interface(*dossiers)
 
 TAILLE_MAX_CORPS = 16 * 1024   # 16 Ko : largement assez pour quelques liens
 DELAI_LECTURE = 15             # secondes : un client trop lent est déconnecté
@@ -62,6 +70,10 @@ class BoiteHandler(BaseHTTPRequestHandler):
             self.address_string(), self.log_date_time_string(),
             masquer_jeton(format % args)))
 
+    def _tr(self, texte_fr):
+        """Texte dans la langue de l'interface, relue à chaque réponse."""
+        return traduire(texte_fr, langue_boite(getattr(self.server, "vault", None)))
+
     def _repondre(self, code, texte):
         corps = (texte + "\n").encode("utf-8")
         self.send_response(code)
@@ -86,8 +98,8 @@ class BoiteHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         chemin = urlsplit(self.path).path
         if chemin in ("/", "/index.html"):
-            self._repondre(200, "Bobine — boîte à liens.\n"
-                                "Dépose un lien :  POST /push  (jeton requis)")
+            self._repondre(200, self._tr("Bobine \u2014 boîte à liens.\n"
+                                         "Dépose un lien :  POST /push  (jeton requis)"))
         elif chemin == "/health":
             # Sans en-tête Bearer : vivant (200). Avec : teste vraiment le jeton.
             entete = self.headers.get("Authorization", "")
@@ -98,20 +110,20 @@ class BoiteHandler(BaseHTTPRequestHandler):
                 if fourni and hmac.compare_digest(fourni.encode(), self.server.jeton.encode()):
                     self._repondre(200, "ok")
                 else:
-                    self._repondre(401, "jeton manquant ou invalide")
+                    self._repondre(401, self._tr("jeton manquant ou invalide"))
         else:
-            self._repondre(404, "inconnu")
+            self._repondre(404, self._tr("inconnu"))
 
     def do_POST(self):
         morceaux = urlsplit(self.path)
         chemin = morceaux.path
         if chemin != "/push" and not chemin.startswith("/push/"):
-            self._repondre(404, "inconnu — utilise POST /push")
+            self._repondre(404, self._tr("inconnu \u2014 utilise POST /push"))
             return
 
         jeton = self._jeton(chemin, morceaux.query)
         if not jeton or not hmac.compare_digest(jeton.encode(), self.server.jeton.encode()):
-            self._repondre(401, "jeton manquant ou invalide")
+            self._repondre(401, self._tr("jeton manquant ou invalide"))
             return
 
         try:
@@ -119,30 +131,31 @@ class BoiteHandler(BaseHTTPRequestHandler):
         except ValueError:
             taille = 0
         if taille <= 0 or taille > TAILLE_MAX_CORPS:
-            print("POST /push — refusé : corps absent ou trop grand (Content-Length: %s)" % (self.headers.get("Content-Length"),), flush=True)
-            self._repondre(400, "corps vide ou trop grand")
+            print(self._tr("POST /push \u2014 refusé : corps absent ou trop grand (Content-Length: %s)") % (self.headers.get("Content-Length"),), flush=True)
+            self._repondre(400, self._tr("corps vide ou trop grand"))
             return
 
         corps = self.rfile.read(taille).decode("utf-8", errors="ignore")
         liens = liens_du_corps(corps)
         if not liens:
-            print("POST /push — refusé : aucun lien reconnu dans %d octets reçus : %r" % (len(corps), corps[:120]), flush=True)
-            self._repondre(400, "aucun lien Instagram/TikTok/YouTube/Facebook reconnu")
+            print(self._tr("POST /push \u2014 refusé : aucun lien reconnu dans %d octets reçus : %r") % (len(corps), corps[:120]), flush=True)
+            self._repondre(400, self._tr("aucun lien Instagram/TikTok/YouTube/Facebook reconnu"))
             return
 
         nombre = ajouter_a_la_boite(self.server.inbox, liens)
-        print("%s — %d lien(s) ajouté(s) à %s" % (self.client_address[0], nombre, self.server.inbox), flush=True)
-        self._repondre(202, "%d lien(s) ajouté(s) à la boîte" % nombre)
+        print(self._tr("%s \u2014 %d lien(s) ajouté(s) à %s") % (self.client_address[0], nombre, self.server.inbox), flush=True)
+        self._repondre(202, self._tr("%d lien(s) ajouté(s) à la boîte") % nombre)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Bobine — boîte à liens par HTTP.")
+    avant = langue_boite()   # l'aide s'affiche avant de connaître --vault
+    ap = argparse.ArgumentParser(description=traduire("Bobine \u2014 boîte à liens par HTTP.", avant))
     ap.add_argument("--vault", default=str(Path(__file__).resolve().parent),
-                    help="dossier du vault (défaut : le dossier de ce script)")
+                    help=traduire("dossier du vault (défaut : le dossier de ce script)", avant))
     ap.add_argument("--inbox", default=None,
-                    help="fichier boîte (défaut : VAULT/inbox.txt)")
+                    help=traduire("fichier boîte (défaut : VAULT/inbox.txt)", avant))
     ap.add_argument("--token", default=None,
-                    help="jeton attendu (défaut : INBOX_TOKEN de config.env)")
+                    help=traduire("jeton attendu (défaut : INBOX_TOKEN de config.env)", avant))
     ap.add_argument("--port", type=int, default=8785)
     ap.add_argument("--bind", default="127.0.0.1")
     args = ap.parse_args()
@@ -152,14 +165,16 @@ def main():
 
     jeton = args.token or jeton_de_config(vault, Path(__file__).resolve().parent)
     if not jeton:
-        print("Il faut un jeton : --token MONJETON, ou INBOX_TOKEN=… dans config.env.")
-        print("Pour en fabriquer un :  openssl rand -hex 16")
+        langue = langue_boite(vault)
+        print(traduire("Il faut un jeton : --token MONJETON, ou INBOX_TOKEN=… dans config.env.", langue))
+        print(traduire("Pour en fabriquer un :  openssl rand -hex 16", langue))
         return 1
 
     serveur = ThreadingHTTPServer((args.bind, args.port), BoiteHandler)
     serveur.jeton = jeton
     serveur.inbox = inbox
-    print("Bobine — boîte à liens : POST http://%s:%d/push  →  %s" % (args.bind, args.port, inbox))
+    serveur.vault = vault
+    print(traduire("Bobine \u2014 boîte à liens : POST http://%s:%d/push  →  %s", langue_boite(vault)) % (args.bind, args.port, inbox))
     try:
         serveur.serve_forever()
     except KeyboardInterrupt:

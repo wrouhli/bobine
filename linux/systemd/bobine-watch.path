@@ -10,7 +10,7 @@
 # Si tu as personnalisé INBOX dans config.env, ajuste PathModified= en
 # conséquence (par défaut : la boîte du vault).
 [Unit]
-Description=Bobine — déclenche la relève dès qu'un lien arrive
+Description=Bobine: triggers the check as soon as a link arrives
 
 [Path]
 PathModified=%h/Bobine/inbox.txt

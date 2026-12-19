@@ -23,7 +23,7 @@ Tu partages une vidéo depuis ton iPhone. Quelques minutes plus tard, Bobine l'a
 > 🍎 **Mac + iPhone** : tu es au bon endroit. Télécharge le dossier, double-clique, c'est fini (iCloud, notifications, Crush).
 > 🐧 **Linux / VPS**, la version serveur : installeur, réveil systemd, page en HTTPS → **[linux/](linux/README.md)**
 
-> **🌍 Langue :** l'installeur et la page d'aide sont en anglais par défaut (la page des vidéos et ses notifications restent pour l'instant en français). Pour le français, réponds `fr` à la première question de l'installeur (`Language / Langue [EN]`) ou mets `LANGUE_INTERFACE=fr` dans `config.env`. Les résumés sont écrits en français par défaut ; une option permet de les avoir en anglais (`LANGUE_RESUMES`, réglage distinct de la langue de l'interface), expliquée dans les réglages avancés ci-dessous.
+> **🌍 Langue :** l'installeur et la page d'aide sont en anglais par défaut (la page des vidéos, ses messages et l'extension Chromium aussi). Pour le français, réponds `fr` à la première question de l'installeur (`Language / Langue [EN]`) ou mets `LANGUE_INTERFACE=fr` dans `config.env`. Les résumés sont écrits en français par défaut ; une option permet de les avoir en anglais (`LANGUE_RESUMES`, réglage distinct de la langue de l'interface), expliquée dans les réglages avancés ci-dessous.
 
 > **📥 Tu viens de télécharger le dossier ?** Ouvre d'abord **« 👉 1. LIS-MOI D'ABORD (installation) »** : cette page t'accompagne clic par clic pendant l'installation (questions de sécurité de macOS comprises). Tout est aussi détaillé dans la section [Installation](#installation).
 

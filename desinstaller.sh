@@ -22,9 +22,22 @@ etape() { printf "\n${VIOLET}${GRAS}  ── %s${FIN}\n" "$1"; }
 note()  { printf "  ${FONCE}%s${FIN}\n" "$1"; }
 avis()  { printf "  ${JAUNE}⚠${FIN}  %s\n" "$1"; }
 
+# Langue des messages : T "texte fr" "texte en" (LANGUE_INTERFACE, anglais par défaut).
+# ok/note/avis ci-dessus sont déjà définis : page-locale.sh ne les remplace pas.
+# shellcheck disable=SC2034  # lu par page-locale.sh (dossier de config.env)
+SCRIPT_DIR="$VAULT"
+if [ -f "$VAULT/page-locale.sh" ]; then
+  # shellcheck source=page-locale.sh
+  . "$VAULT/page-locale.sh"
+else
+  # Sans page-locale.sh : la variable d'environnement seule décide (config.env n'est pas lu).
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+fi
+TIRET="$(T $'\xe2\x80\x94' "-")"   # même octets qu'avant en français
+
 confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
   local defaut="${2:-o}" invite reponse
-  if [ "$defaut" = "o" ]; then invite="O/n"; else invite="o/N"; fi
+  if [ "$defaut" = "o" ]; then invite="$(T "O/n" "Y/n")"; else invite="$(T "o/N" "y/N")"; fi
   printf "  ${CYAN}➜${FIN} %s ${FONCE}[%s]${FIN} : " "$1" "$invite" >&2
   read -r reponse || true
   if [ -z "$reponse" ]; then reponse="$defaut"; fi
@@ -37,13 +50,13 @@ confirmer() {  # $1 = texte, $2 = défaut (o/n) ; renvoie vrai si oui
 affiche() { printf '%s' "${1/#$HOME/~}"; }
 
 # ------------------------------------------------------------------ accueil
-printf "\n${VIOLET}${GRAS}  Bobine — désinstallation${FIN}\n"
-printf "  ${FONCE}Ce dossier : %s${FIN}\n" "$(affiche "$VAULT")"
+printf "\n${VIOLET}${GRAS}  Bobine %s %s${FIN}\n" "$TIRET" "$(T "désinstallation" "uninstall")"
+printf "  ${FONCE}%s %s${FIN}\n" "$(T "Ce dossier :" "This folder:")" "$(affiche "$VAULT")"
 
 if [ ! -f "$VAULT/watch.sh" ] || [ ! -f "$VAULT/ingest.py" ]; then
-  avis "Ce dossier n'a pas l'air d'être un dossier Bobine (watch.sh / ingest.py introuvables)."
-  if ! confirmer "Continuer quand même ?" "n"; then
-    echo "  Rien n'a été touché."
+  avis "$(T "Ce dossier n'a pas l'air d'être un dossier Bobine (watch.sh / ingest.py introuvables)." "This folder does not look like a Bobine folder (watch.sh / ingest.py not found).")"
+  if ! confirmer "$(T "Continuer quand même ?" "Continue anyway?")" "n"; then
+    echo "  $(T "Rien n'a été touché." "Nothing was touched.")"
     exit 1
   fi
 fi
@@ -54,11 +67,11 @@ if [ -f "$VAULT/config.env" ]; then
   if [ -n "${ANCIEN_NOM:-}" ]; then NOM="$ANCIEN_NOM"; fi
 fi
 
-note "Au programme : arrêter le réveil automatique, puis choisir si la copie iCloud reste."
-note "Tes vidéos locales et tous tes autres fichiers restent en place."
+note "$(T "Au programme : arrêter le réveil automatique, puis choisir si la copie iCloud reste." "Plan: stop the automatic wake-up, then choose whether the iCloud copy stays.")"
+note "$(T "Tes vidéos locales et tous tes autres fichiers restent en place." "Your local videos and all your other files stay in place.")"
 
 # ------------------------------------------------- 1. le réveil automatique
-etape "1/3 — Le réveil automatique"
+etape "1/3 $TIRET $(T "Le réveil automatique" "The automatic wake-up")"
 PLIST="$HOME/Library/LaunchAgents/com.bobine.watch.plist"
 # Même échappement que l'installateur : le plist contient le chemin échappé pour
 # XML (un dossier avec &, < ou > reste reconnu comme le nôtre).
@@ -68,11 +81,11 @@ echapper_xml() {
 if [ -f "$PLIST" ] && { grep -qF "<string>$(echapper_xml "$VAULT/watch.sh")</string>" "$PLIST" || grep -qxF "$VAULT/watch.sh" "$PLIST"; }; then
   launchctl bootout "gui/$(id -u)/com.bobine.watch" 2>/dev/null || launchctl remove com.bobine.watch 2>/dev/null || true
   rm -f "$PLIST"
-  ok "Réveil retiré (il ne tournera plus toutes les 15 minutes)."
+  ok "$(T "Réveil retiré (il ne tournera plus toutes les 15 minutes)." "Wake-up removed (it will no longer run every 15 minutes).")"
 elif [ -f "$PLIST" ]; then
-  note "Un réveil existe, mais il surveille un autre dossier (le dernier Bobine installé) — je n'y touche pas."
+  note "$(T "Un réveil existe, mais il surveille un autre dossier (le dernier Bobine installé) $TIRET je n'y touche pas." "A wake-up exists, but it watches another folder (the last Bobine installed) $TIRET I am not touching it.")"
 else
-  note "Pas de réveil installé — rien à retirer."
+  note "$(T "Pas de réveil installé $TIRET rien à retirer." "No wake-up installed $TIRET nothing to remove.")"
 fi
 
 # La page locale (Demander) est indépendante du réveil. Ne jamais arrêter celle d'un
@@ -119,47 +132,48 @@ PYTHON
   then
     launchctl bootout "gui/$(id -u)/com.bobine.page" 2>/dev/null || launchctl remove com.bobine.page 2>/dev/null || true
     rm -f "$PAGE_PLIST"
-    ok "Service de page locale retiré ; les fichiers du vault sont conservés."
+    ok "$(T "Service de page locale retiré ; les fichiers du vault sont conservés." "Local page service removed; the vault files are kept.")"
   else
-    note "Un service de page existe, mais il n'appartient pas exactement à ce dossier : il est conservé."
+    note "$(T "Un service de page existe, mais il n'appartient pas exactement à ce dossier : il est conservé." "A page service exists, but it does not belong exactly to this folder: it is kept.")"
   fi
 fi
 
 # ------------------------------------------ 2. la copie iCloud (iPhone)
-etape "2/3 — La copie iCloud (ta page sur l'iPhone)"
+etape "2/3 $TIRET $(T "La copie iCloud (ta page sur l'iPhone)" "The iCloud copy (your page on the iPhone)")"
 ICOPIE="$HOME/Library/Mobile Documents/com~apple~CloudDocs/$NOM"
 if [ -f "$ICOPIE/vault.html" ]; then
-  note "(si tu as un autre vault du même nom, il partage cette page.)"
-  if confirmer "Page trouvée : iCloud Drive → « $NOM » → vault.html. La retirer aussi ?" "o"; then
+  note "$(T "(si tu as un autre vault du même nom, il partage cette page.)" "(if you have another vault with the same name, it shares this page.)")"
+  if confirmer "$(T "Page trouvée : iCloud Drive → « $NOM » → vault.html. La retirer aussi ?" "Page found: iCloud Drive → \"$NOM\" → vault.html. Remove it too?")" "o"; then
     rm -f "$ICOPIE/vault.html"
     if rmdir "$ICOPIE" 2>/dev/null; then
-      ok "Copie iCloud retirée."
+      ok "$(T "Copie iCloud retirée." "iCloud copy removed.")"
     else
-      note "La page est retirée ; le dossier iCloud contenait d'autres fichiers — je l'ai laissé."
+      note "$(T "La page est retirée ; le dossier iCloud contenait d'autres fichiers $TIRET je l'ai laissé." "The page is removed; the iCloud folder contained other files $TIRET I left it.")"
     fi
   else
-    note "D'accord — la copie iCloud reste en place."
+    note "$(T "D'accord $TIRET la copie iCloud reste en place." "OK $TIRET the iCloud copy stays in place.")"
   fi
 else
-  note "Pas de copie iCloud trouvée — rien à retirer."
+  note "$(T "Pas de copie iCloud trouvée $TIRET rien à retirer." "No iCloud copy found $TIRET nothing to remove.")"
 fi
 
 # --------------------------------------------------- 3. les fichiers conservés
-etape "3/3 : Tes fichiers restent en place"
-note "Bobine est arrêté pour ce dossier."
-note "Toutes tes vidéos locales et tes autres fichiers sont conservés."
-note "Après avoir vérifié son contenu, tu peux supprimer toi-même ce dossier :"
+etape "3/3 : $(T "Tes fichiers restent en place" "Your files stay in place")"
+note "$(T "Bobine est arrêté pour ce dossier." "Bobine is stopped for this folder.")"
+note "$(T "Toutes tes vidéos locales et tes autres fichiers sont conservés." "All your local videos and your other files are kept.")"
+note "$(T "Après avoir vérifié son contenu, tu peux supprimer toi-même ce dossier :" "After checking its contents, you can delete this folder yourself:")"
 note "$(affiche "$VAULT")"
 
 # ------------------------------------------------------------------- au revoir
 echo
 if [ -t 1 ]; then
-  printf "   ${FONCE}🎞️  Rembobinage…${FIN}"
+  REMBOBINAGE="$(T "Rembobinage…" "Rewinding…")"
+  printf "   ${FONCE}🎞️  %s${FIN}" "$REMBOBINAGE"
   for c in ⣾ ⣽ ⣻ ⢿ ⡿ ⣟ ⣯ ⣷; do
-    printf "\r   ${FONCE}🎞️  Rembobinage…${FIN} ${VIOLET}${c}${FIN}"
+    printf "\r   ${FONCE}🎞️  %s${FIN} ${VIOLET}${c}${FIN}" "$REMBOBINAGE"
     sleep 0.07
   done
   printf "\r%*s\r" 36 ""
 fi
-printf "${VERT}${GRAS}  ✓ C'est fait : Bobine est arrêté, tes fichiers locaux sont conservés.${FIN}\n"
-printf "   ${FONCE}(si un jour tu veux revenir : https://github.com/wrouhli/bobine)${FIN}\n\n"
+printf "${VERT}${GRAS}  ✓ %s${FIN}\n" "$(T "C'est fait : Bobine est arrêté, tes fichiers locaux sont conservés." "Done: Bobine is stopped, your local files are kept.")"
+printf "   ${FONCE}(%s https://github.com/wrouhli/bobine)${FIN}\n\n" "$(T "si un jour tu veux revenir :" "if you ever want to come back:")"

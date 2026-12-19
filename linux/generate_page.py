@@ -9,6 +9,7 @@ Usage : python3 generate_page.py [--vault ~/Vault]
 import argparse
 import html
 import json
+import os
 import re
 import shlex
 import sys
@@ -42,6 +43,420 @@ def lire_config(*dossiers):
             if valeur:
                 cfg[cle.strip()] = valeur
     return cfg
+
+
+# ---------------------------------------------------------------- langue
+# LANGUE_INTERFACE=en|fr (environnement d'abord, puis config.env), défaut en.
+# Le français reste écrit en clair dans le code : TRADUCTIONS_EN donne l'anglais
+# de chaque texte (clé = le texte français exact). En mode fr, rien n'est remplacé.
+
+def langue_interface(*dossiers):
+    """« en » ou « fr » : LANGUE_INTERFACE de l'environnement, sinon de config.env
+    (dans les dossiers donnés), sinon « en ». Toute autre valeur vaut « en »."""
+    valeur = (os.environ.get("LANGUE_INTERFACE") or "").strip().lower()
+    if valeur not in ("en", "fr"):
+        valeur = lire_config(*dossiers).get("LANGUE_INTERFACE", "").strip().lower()
+    return "fr" if valeur == "fr" else "en"
+
+
+_LANGUE = None   # posée par main() le temps d'une génération
+
+
+def langue_courante():
+    return _LANGUE or langue_interface(VAULT)
+
+
+def traduire(texte_fr, langue):
+    """Le texte dans la langue donnée (« fr » : l'original ; « en » : TRADUCTIONS_EN)."""
+    if langue == "fr":
+        return texte_fr
+    return TRADUCTIONS_EN.get(texte_fr, texte_fr)
+
+
+def t(texte_fr):
+    """Le texte dans la langue de l'interface de la génération en cours."""
+    return traduire(texte_fr, langue_courante())
+
+
+def traduire_modele(modele):
+    """Applique MODELES_EN à un modèle HTML (avant d'y insérer le moindre contenu)."""
+    if langue_courante() == "fr":
+        return modele
+    for fr in sorted(MODELES_EN, key=len, reverse=True):
+        modele = modele.replace(fr, MODELES_EN[fr])
+    return modele
+
+# Textes produits par le code Python (cartes, fiches, profil, console).
+TRADUCTIONS_EN = {
+    "Auteur inconnu": "Unknown author",
+    "Enregistrée le ": "Saved on ",
+    "Résumé à venir": "Summary coming",
+    "Tout": "All",
+    "Aujourd'hui": "Today",
+    "Hier": "Yesterday",
+    "Date inconnue": "Unknown date",
+    "Heure inconnue": "Unknown time",
+    "Chronologie": "Timeline",
+    "Aucune vidéo pour l'instant. ": "No videos yet. ",
+    "Partage une vidéo depuis ton téléphone : elle apparaîtra ici.": "Share a video from your phone: it will appear here.",
+    "À retenir": "Key takeaways",
+    "Pour toi": "For you",
+    "d'après ton profil": "based on your profile",
+    "Ton profil a changé : ce bloc se met à jour au fil des prochains passages.": "Your profile has changed: this block updates over the next runs.",
+    "Décris-toi en quelques lignes dans ton ": "Describe yourself in a few lines in your ",
+    "profil": "profile",
+    ", et Bobine te dira ce que chaque vidéo t'apporte.": ", and Bobine will tell you what each video brings you.",
+    "L'idée centrale": "The central idea",
+    "Les points clés": "Key points",
+    "Les étapes": "Steps",
+    "Outils et ressources cités": "Tools and resources mentioned",
+    "En bref": "Summary",
+    "Ta vidéo est bien enregistrée. Bobine prépare son résumé et réessaiera automatiquement si besoin.": "Your video is saved. Bobine is preparing its summary and will retry automatically if needed.",
+    " En attendant, tu peux lire la ": " In the meantime, you can read the ",
+    "transcription complète": "full transcript",
+    "Chercher dans la transcription…": "Search the transcript…",
+    "Chercher dans la transcription": "Search the transcript",
+    "Pas de transcription": "No transcript",
+    "Cette vidéo ne contient pas de parole, ou son texte n'a pas pu être récupéré.": "This video has no speech, or its text could not be retrieved.",
+    "Description publiée avec la vidéo": "Description published with the video",
+    "Niveau de lecture": "Reading level",
+    "Pour savoir en 30 secondes si cette vidéo t'intéresse.": "To know in 30 seconds whether this video interests you.",
+    "La note complète, organisée pour être relue.": "The complete note, organised to be reread.",
+    "Tout ce qui est dit dans la vidéo, mot pour mot.": "Everything said in the video, word for word.",
+    "Mémo": "Notes",
+    "Transcription": "Transcript",
+    "Voir la vidéo": "Watch the video",
+    "Dans ta bibliothèque": "In your library",
+    "Thèmes": "Topics",
+    "Bibliothèque": "Library",
+    "Poser une question sur cette vidéo": "Ask a question about this video",
+    "Télécharger la fiche": "Download the page",
+    "Supprimer la fiche": "Delete the page",
+    "Ce que Bobine sait de toi": "What Bobine knows about you",
+    "Pas encore de profil": "No profile yet",
+    "C'est facultatif : tout fonctionne sans. Avec quelques lignes sur toi, chaque fiche ": "It is optional: everything works without it. With a few lines about you, each page ",
+    "gagne un bloc « Pour toi » qui dit ce que la vidéo t'apporte.": "gets a “For you” block saying what the video brings you.",
+    "Modifier ton profil": "Edit your profile",
+    "Par exemple : je vends mes créations en ligne et je cherche des idées pour me faire connaître.": "For example: I sell my creations online and I am looking for ideas to get known.",
+    " caractères": " characters",
+    "Vider": "Clear",
+    "Enregistrer": "Save",
+    "Enregistrer ne coûte rien : les blocs « Pour toi » ": "Saving costs nothing: the “For you” blocks ",
+    "se mettent à jour au fil des prochains passages. Une ligne ne peut pas commencer par #.": "update over the next runs. A line cannot start with #.",
+    "Profil": "Profile",
+    "Ton profil": "Your profile",
+    "Quelques lignes suffisent : ce que tu fais, ce qui t'intéresse, ce que tu cherches dans tes vidéos.": "A few lines are enough: what you do, what interests you, what you look for in your videos.",
+    "Pour le modifier": "To edit it",
+    "Ouvre le fichier « ": "Open the file “",
+    " » dans ton dossier Bobine, écris ou change quelques lignes, ": "” in your Bobine folder, write or change a few lines, ",
+    "puis enregistre. Bobine met à jour les blocs « Pour toi » au fil des prochains passages.": "then save. Bobine updates the “For you” blocks over the next runs.",
+    "Bobine tourne sur un serveur ?": "Is Bobine running on a server?",
+    "Connecte-toi au serveur, puis ouvre le fichier avec un éditeur de texte :": "Connect to the server, then open the file with a text editor:",
+    "Ton profil est envoyé à ton service d'IA avec les demandes de ": "Your profile is sent to your AI service with the summary requests, ",
+    "résumé, comme le texte des vidéos. Évite d'y mettre des informations sensibles.": "like the text of the videos. Avoid putting sensitive information in it.",
+    "Carte des thèmes": "Topic map",
+    "Voir la carte des thèmes": "See the topic map",
+    "vidéo": "video",
+    "fiche": "page",
+    "thème": "topic",
+    " enregistrée": " saved",
+    " enregistrées": " saved",
+    "vault.html généré \u2014 ": "vault.html generated: ",
+    "graph.html non régénéré : numpy absent de cet interpréteur (python du venv requis)": "graph.html not regenerated: numpy is missing from this interpreter (the venv python is required)",
+    "graph.html généré \u2014 la carte du graphe": "graph.html generated: the topic map",
+    "carte désactivée (CARTE=non dans config.env)": "map turned off (CARTE=non in config.env)",
+    "copie iCloud ignorée (macOS uniquement).": "iCloud copy skipped (macOS only).",
+    "copie iCloud désactivée (SYNC_ICLOUD=non dans config.env).": "iCloud copy turned off (SYNC_ICLOUD=non in config.env).",
+    "copie iCloud : ": "iCloud copy: ",
+    " (vault.html seulement)": " (vault.html only)",
+    "copie iCloud impossible : ": "iCloud copy failed: ",
+    "vault différent du dossier du script \u2014 pas de copie iCloud (test ou usage local).": "vault differs from the script folder, no iCloud copy (test or local use).",
+}
+
+def nommer_modele(modele, titre_fr, nom_html):
+    """Remplace « Vault » par le nom choisi dans le titre de l'onglet (déjà traduit)."""
+    titre = titre_fr if langue_courante() == "fr" else MODELES_EN[titre_fr]
+    return modele.replace(titre, nom_html + titre[len("Vault"):])
+
+
+# Messages des serveurs (page_server.py, linux/inbox_server.py) et de demander.py :
+# traduits au moment de la réponse, jamais dans le code qui les lève.
+TRADUCTIONS_EN.update({
+    "Origine refusée.": "Origin refused.",
+    "Cette adresse n'est pas autorisée.": "This address is not allowed.",
+    "Ouvre Bobine depuis son adresse habituelle.": "Open Bobine from its usual address.",
+    "Reconnecte-toi à Bobine pour continuer.": "Sign in to Bobine again to continue.",
+    "Demander est désactivé sur cette installation. Ta page reste lisible.": "Ask is turned off on this installation. Your library stays readable.",
+    "Patiente un instant avant de réessayer.": "Wait a moment before trying again.",
+    "Cette page n'existe pas.": "This page does not exist.",
+    "Ta page sera disponible après la première vidéo.": "Your library will be available after the first video.",
+    "Les demandes depuis un autre site sont refusées.": "Requests from another site are refused.",
+    "Cette action n'existe pas.": "This action does not exist.",
+    "Recharge la page Bobine avant de réessayer.": "Reload the Bobine page before trying again.",
+    "Le format de la demande n'est pas accepté.": "The request format is not accepted.",
+    "La demande est incomplète.": "The request is incomplete.",
+    "Cette demande est trop longue. Raccourcis ta question.": "This request is too long. Shorten your question.",
+    "Le service de réponse n'est pas configuré.": "The answering service is not configured.",
+    "La demande a pris trop de temps. Réessaie.": "The request took too long. Try again.",
+    "La question n'est pas lisible ou est trop longue.": "The question is unreadable or too long.",
+    "Bobine prépare déjà une réponse. Réessaie dans un instant.": "Bobine is already preparing an answer. Try again in a moment.",
+    "Bobine ne peut pas préparer de réponse pour le moment.": "Bobine cannot prepare an answer right now.",
+    "Le compteur de demandes doit être vérifié avant de continuer.": "The request counter must be checked before continuing.",
+    "La limite quotidienne est atteinte. Réessaie demain.": "The daily limit has been reached. Try again tomorrow.",
+    "Tu as posé plusieurs questions rapidement. Patiente une minute.": "You asked several questions quickly. Wait a minute.",
+    "Bobine n'a pas pu répondre. Réessaie dans un instant.": "Bobine could not answer. Try again in a moment.",
+    "Identifiant de fiche invalide.": "Invalid page identifier.",
+    "Une suppression est déjà en cours.": "A deletion is already in progress.",
+    "La fiche ne peut pas être supprimée pour le moment.": "The page cannot be deleted right now.",
+    "Ton profil est trop long.": "Your profile is too long.",
+    "L'enregistrement a pris trop de temps. Réessaie.": "Saving took too long. Try again.",
+    "Le profil n'est pas lisible.": "The profile is not readable.",
+    "Un enregistrement est déjà en cours. Réessaie dans un instant.": "A save is already in progress. Try again in a moment.",
+    "Ton profil ne peut pas être enregistré pour le moment.": "Your profile cannot be saved right now.",
+    "Ton profil a été modifié ailleurs. Recharge la page pour voir la dernière version : ton texte reste dans le champ.":
+    "Your profile was changed elsewhere. Reload the page to see the latest version: your text stays in the field.",
+    "Ton profil n'est pas lisible pour le moment.": "Your profile is not readable right now.",
+    "Le profil contient des caractères invisibles. Retire-les puis réessaie.": "The profile contains invisible characters. Remove them and try again.",
+    "Une ligne qui commence par # serait ignorée par Bobine. Retire ce # ou place-le plus loin dans la phrase.":
+    "A line starting with # would be ignored by Bobine. Remove the # or move it further into the sentence.",
+    "Ton profil est trop long : garde l'essentiel en " + str(TAILLE_MAX_PROFIL) + " caractères maximum.":
+    "Your profile is too long: keep the essentials within " + str(TAILLE_MAX_PROFIL) + " characters.",
+    "Ton profil est un fichier particulier : modifie-le directement dans le dossier Bobine.": "Your profile is a special file: edit it directly in the Bobine folder.",
+    "Un fichier particulier empêche la suppression.": "A special file prevents the deletion.",
+    "Un dossier particulier empêche la suppression.": "A special folder prevents the deletion.",
+    "Bobine met à jour la bibliothèque. Réessaie dans un instant.": "Bobine is updating the library. Try again in a moment.",
+    "Cette fiche est introuvable.": "This page cannot be found.",
+    "Le fichier de cette fiche est introuvable.": "The file of this page cannot be found.",
+    "Cette fiche a changé. Recharge la page.": "This page has changed. Reload the page.",
+    "Le service met trop de temps à répondre. Réessaie plus tard.": "The service is taking too long to answer. Try again later.",
+    "La réponse reçue est trop longue.": "The answer received is too long.",
+    "La réponse reçue n'est pas lisible.": "The answer received is not readable.",
+    # /push
+    "jeton manquant ou invalide": "missing or invalid token",
+    "corps vide ou trop grand": "empty or too large body",
+    "aucun lien Instagram/TikTok/YouTube/Facebook reconnu": "no Instagram/TikTok/YouTube/Facebook link recognised",
+    "la boîte à liens n'est pas accessible en écriture": "the link inbox is not writable",
+    "INBOX_TOKEN absent de config.env": "INBOX_TOKEN missing from config.env",
+    "inconnu": "unknown",
+    "%d lien(s) ajouté(s) à la boîte": "%d link(s) added to the inbox",
+    # demander.py
+    "La bibliothèque n'est pas lisible ou dépasse les limites de lecture autorisées.": "The library is not readable or exceeds the allowed reading limits.",
+    "Cette conversation est trop longue. Recommence une question.": "This conversation is too long. Start a new question.",
+    "La conversation n'est pas lisible. Recommence une question.": "The conversation is not readable. Start a new question.",
+    "Écris une question pour commencer.": "Write a question to begin.",
+    "Ta question est trop longue. Garde seulement l'essentiel.": "Your question is too long. Keep only the essentials.",
+    "Choisis une fiche depuis la bibliothèque.": "Choose a page from the library.",
+    "Ajoute une clé de service dans les réglages de Bobine pour poser une question.": "Add a service key in Bobine's settings to ask a question.",
+    "Choisis un modèle et une adresse de service dans les réglages de Bobine.": "Choose a model and a service address in Bobine's settings.",
+    "La réponse reçue n'est pas lisible. Essaie de reformuler ta question.": "The answer received is not readable. Try rephrasing your question.",
+    "Je n'ai pas pu vérifier les sources de cette réponse. Essaie une question plus précise.": "I could not verify the sources of this answer. Try a more precise question.",
+    "Cette fiche n'est plus disponible. Choisis-la à nouveau dans la bibliothèque.": "This page is no longer available. Choose it again in the library.",
+    "L'adresse du service de réponse n'est pas correctement configurée.": "The address of the answering service is not configured correctly.",
+    "Le service de réponse est indisponible pour le moment. Réessaie plus tard.": "The answering service is unavailable right now. Try again later.",
+    "Impossible de joindre le service de réponse. Vérifie ta connexion.": "Cannot reach the answering service. Check your connection.",
+    "La bibliothèque n'est pas lisible pour le moment.": "The library is not readable right now.",
+    "Les réglages du service ne sont pas lisibles.": "The service settings are not readable.",
+    "Ce programme accepte uniquement le mode interne de Bobine.": "This program only accepts Bobine's internal mode.",
+    "Le service n'accepte pas la clé configurée. Vérifie-la dans les réglages.": "The service does not accept the configured key. Check it in the settings.",
+    "La demande interne n'est pas lisible ou est trop volumineuse.": "The internal request is not readable or is too large.",
+    "Les fiches retrouvées ne permettent pas de répondre à cette question.": "The pages found do not allow this question to be answered.",
+    "La demande n'a pas pu aboutir. Réessaie plus tard.": "The request could not be completed. Try again later.",
+    # page_server.py, ligne de commande
+    "Le dossier Bobine n'existe pas.": "The Bobine folder does not exist.",
+    "La page n'a pas pu démarrer. Vérifie son adresse, son port et sa protection.": "The page could not start. Check its address, port and protection.",
+    "Protection en amont requise : garde ton contrôle d'accès devant le serveur.": "Upstream protection required: keep your access control in front of the server.",
+    "Lecture disponible. Pour Demander à distance, renseigne PAGE_ORIGIN dans config.env.": "Reading is available. To use Ask remotely, set PAGE_ORIGIN in config.env.",
+    "Le serveur local doit écouter sur 127.0.0.1.": "The local server must listen on 127.0.0.1.",
+    "Un mot de passe ou une protection en amont est nécessaire.": "A password or upstream protection is required.",
+    "PAGE_ORIGIN doit être une origine HTTPS sans chemin.": "PAGE_ORIGIN must be an HTTPS origin without a path.",
+    "Le mode local ne prend pas d'origine publique.": "Local mode does not take a public origin.",
+    "Bobine : la page est prête sur le port ": "Bobine: the page is ready on port ",
+    "Bobine : ta page et tes questions, chez toi.": "Bobine: your library and your questions, at home.",
+    "Mac : écoute exclusivement sur 127.0.0.1": "Mac: listen on 127.0.0.1 only",
+    # linux/inbox_server.py
+    "Bobine \u2014 boîte à liens.\nDépose un lien :  POST /push  (jeton requis)": "Bobine, link inbox.\nDrop a link:  POST /push  (token required)",
+    "inconnu \u2014 utilise POST /push": "unknown, use POST /push",
+    "POST /push \u2014 refusé : corps absent ou trop grand (Content-Length: %s)": "POST /push - refused: body missing or too large (Content-Length: %s)",
+    "POST /push \u2014 refusé : aucun lien reconnu dans %d octets reçus : %r": "POST /push - refused: no link recognised in %d bytes received: %r",
+    "%s \u2014 %d lien(s) ajouté(s) à %s": "%s - %d link(s) added to %s",
+    "Bobine \u2014 boîte à liens : POST http://%s:%d/push  →  %s": "Bobine, link inbox: POST http://%s:%d/push  ->  %s",
+    "Bobine \u2014 boîte à liens par HTTP.": "Bobine, link inbox over HTTP.",
+    "dossier du vault (défaut : le dossier de ce script)": "vault folder (default: this script's folder)",
+    "fichier boîte (défaut : VAULT/inbox.txt)": "inbox file (default: VAULT/inbox.txt)",
+    "jeton attendu (défaut : INBOX_TOKEN de config.env)": "expected token (default: INBOX_TOKEN from config.env)",
+    "Il faut un jeton : --token MONJETON, ou INBOX_TOKEN=… dans config.env.": "A token is required: --token MYTOKEN, or INBOX_TOKEN=... in config.env.",
+    "Pour en fabriquer un :  openssl rand -hex 16": "To make one:  openssl rand -hex 16",
+})
+
+
+# Textes des modèles HTML (page et carte), HTML, CSS et JavaScript compris.
+# Clé = un fragment exact du modèle ; test_page.py vérifie que chacune y figure.
+MODELES_EN = {
+    '<html lang="fr">': '<html lang="en">',
+    "Vault · mes vidéos sauvegardées": "Vault · my saved videos",
+    "Vault · carte des thèmes": "Vault · topic map",
+    '>Bibliothèque</a>': '>Library</a>',
+    '<a class="nav-profil" href="#profil">Profil</a>': '<a class="nav-profil" href="#profil">Profile</a>',
+    '<a class="lien-carte" href="graph.html">Carte des thèmes</a>': '<a class="lien-carte" href="graph.html">Topic map</a>',
+    'aria-label="Apparence"': 'aria-label="Appearance"',
+    'title="Clair" aria-label="Apparence claire"': 'title="Light" aria-label="Light appearance"',
+    'title="Sombre" aria-label="Apparence sombre"': 'title="Dark" aria-label="Dark appearance"',
+    'title="Comme l\'appareil" aria-label="Apparence de l\'appareil"': 'title="Like the device" aria-label="Device appearance"',
+    'aria-label="Bibliothèque">': 'aria-label="Library">',
+    '<h1 class="titre">Ta bibliothèque</h1>': '<h1 class="titre">Your library</h1>',
+    'placeholder="Cherche un sujet, un outil…"': 'placeholder="Search a topic, a tool…"',
+    'aria-label="Chercher dans tes vidéos"': 'aria-label="Search your videos"',
+    '>Voir la carte des thèmes</a>': '>See the topic map</a>',
+    'aria-label="Filtrer par thème"': 'aria-label="Filter by topic"',
+    "Aucune vidéo ne correspond. Essaie un autre mot, ou enlève le filtre.": "No video matches. Try another word, or remove the filter.",
+    "← Bibliothèque": "← Library",
+    "Demander à Bobine": "Ask Bobine",
+    ">Demander</a>": ">Ask</a>",
+    "Nouvelle conversation</button>": "New conversation</button>",
+    "Retrouve une idée, compare des vidéos ou prépare ton prochain pas.": "Find an idea, compare videos or plan your next step.",
+    "<p>Ta sélection<strong": "<p>Your selection<strong",
+    ">Toute la bibliothèque</strong>": ">Whole library</strong>",
+    ">Toute la bibliothèque</button>": ">Whole library</button>",
+    ">Bobine cherche dans toute ta bibliothèque.</p>": ">Bobine searches your whole library.</p>",
+    "Besoin d’une idée de question ?": "Need an idea for a question?",
+    'aria-label="Exemples de questions, à modifier avant d’envoyer"': 'aria-label="Example questions, to edit before sending"',
+    '<p class="demander-note">Ouvre une fiche pour poser une question</p>': '<p class="demander-note">Open a page to ask a question</p>',
+    '<label for="demander-question">Ta question</label>': '<label for="demander-question">Your question</label>',
+    'placeholder="Que veux-tu retrouver dans tes vidéos ?"': 'placeholder="What do you want to find in your videos?"',
+    "2 000 caractères maximum · Ctrl ou ⌘ + Entrée pour envoyer": "2,000 characters maximum · Ctrl or ⌘ + Enter to send",
+    ">Envoyer</button>\n      </div>": ">Send</button>\n      </div>",
+    ">Reconnecter Bobine</button>": ">Reconnect Bobine</button>",
+    "Bobine peut se tromper. Ouvre les fiches citées pour vérifier.": "Bobine can be wrong. Open the cited pages to check.",
+    ("Conversation gardée uniquement dans cet onglet, effacée au rechargement.\n"
+     "      Les 6 derniers messages au maximum sont utilisés, avec des extraits limités.\n"
+     "      Ta question, ce court historique, ton profil s’il existe et les extraits utiles sont envoyés au service d’IA configuré."):
+    ("The conversation is kept only in this tab and cleared on reload.\n"
+     "      At most the last 6 messages are used, with short excerpts.\n"
+     "      Your question, this short history, your profile if you have one and the useful excerpts are sent to the configured AI service."),
+    ("Une fiche sélectionnée limite les réponses à cette vidéo uniquement. Choisis « Toute la bibliothèque » pour croiser plusieurs vidéos.\n"
+     "      Changer de sélection commence une nouvelle conversation. Ton brouillon est conservé."):
+    ("A selected page limits the answers to that video only. Choose “Whole library” to compare several videos.\n"
+     "      Changing the selection starts a new conversation. Your draft is kept."),
+    "Mis à jour le __DATE__ · __COUNT__": "Updated __DATE__ · __COUNT__",
+    "🎞️ écrit et réalisé par <a href=\"https://www.wahidrouhli.com": "🎞️ written and produced by <a href=\"https://www.wahidrouhli.com",
+    ">code source</a>": ">source code</a>",
+    # --- JS de la page
+    'stats.textContent = filtre ? vus + " sur " + accord(total, "vidéo") : accord(total, "vidéo") + (total < 2 ? " enregistrée" : " enregistrées");':
+    'stats.textContent = filtre ? vus + " of " + accord(total, "video") : accord(total, "video") + " saved";',
+    '["Date", fiche.dataset.date], ["Durée", fiche.dataset.duree],': '["Date", fiche.dataset.date], ["Duration", fiche.dataset.duree],',
+    '["Plateforme", fiche.dataset.plateforme], ["Auteur", fiche.dataset.auteur],': '["Platform", fiche.dataset.plateforme], ["Author", fiche.dataset.auteur],',
+    '["Lien source", ""]];': '["Source link", ""]];',
+    'return "- " + m[0] + " : " + m[1]; });': 'return "- " + m[0] + ": " + m[1]; });',
+    'section("En bref", attente': 'section("Summary", attente',
+    'section("À retenir",': 'section("Key takeaways",',
+    'section("Pour toi",': 'section("For you",',
+    'section("Mémo",': 'section("Notes",',
+    'section("Transcription",': 'section("Transcript",',
+    '|| "Pas de transcription");': '|| "No transcript");',
+    'section("Thèmes",': 'section("Topics",',
+    'section("Dans ta bibliothèque",': 'section("In your library",',
+    "Supprimer cette fiche ? Elle sera retirée de ta bibliothèque.": "Delete this page? It will be removed from your library.",
+    "Fiche déplacée dans la corbeille. La page sera actualisée ultérieurement.": "Page moved to the trash. The library will be refreshed later.",
+    '"Suppression impossible."': '"Deletion failed."',
+    '"Bobine cherche…" : "Envoyer"': '"Bobine is searching…" : "Send"',
+    "Nouvelle conversation. À toi de poser ta question.": "New conversation. Ask your question when you are ready.",
+    '"Que retenir sur « " + sujet + " » dans " + (ficheChoisie ? "cette vidéo ?" : "mes vidéos ?")':
+    '"What should I remember about “" + sujet + "” in " + (ficheChoisie ? "this video?" : "my videos?")',
+    'aide.textContent = "Ouvre une fiche pour poser une question";': 'aide.textContent = "Open a page to ask a question";',
+    '"Toute la bibliothèque";': '"Whole library";',
+    "Bobine répond uniquement à partir de cette vidéo, sans chercher dans les autres fiches.": "Bobine answers only from this video, without searching the other pages.",
+    ": \"Bobine cherche dans toute ta bibliothèque.\";": ": \"Bobine searches your whole library.\";",
+    'role === "user" ? "Toi" : "Bobine"': 'role === "user" ? "You" : "Bobine"',
+    'setAttribute("aria-label", "Fiches sources")': 'setAttribute("aria-label", "Source pages")',
+    '"Fiche source"': '"Source page"',
+    "Ta bibliothèque a été actualisée. Les nouvelles fiches s’ouvrent dans un nouvel onglet avec la page actualisée. Cette conversation reste ici.":
+    "Your library has been refreshed. New pages open in a new tab with the refreshed library. This conversation stays here.",
+    '"Connexion à Bobine…"': '"Connecting to Bobine…"',
+    "Bobine est reconnecté. Tu peux envoyer ta question quand tu veux.": "Bobine is reconnected. You can send your question whenever you like.",
+    "Bobine est indisponible. Ta question et la conversation restent ici. Réessaie la connexion dans un instant.":
+    "Bobine is unavailable. Your question and the conversation stay here. Try reconnecting in a moment.",
+    "Cette question n’a pas pu être envoyée. Vérifie son texte et réessaie.": "This question could not be sent. Check its text and try again.",
+    "La connexion à Bobine a expiré. Reconnecte Bobine avant d’envoyer.": "The connection to Bobine has expired. Reconnect Bobine before sending.",
+    "Bobine n’autorise plus cette connexion. Reconnecte Bobine avant d’envoyer.": "Bobine no longer allows this connection. Reconnect Bobine before sending.",
+    "Bobine répond déjà à une question. Attends un instant avant de réessayer.": "Bobine is already answering a question. Wait a moment before trying again.",
+    "Bobine a reçu trop de demandes. Attends un instant avant de réessayer.": "Bobine received too many requests. Wait a moment before trying again.",
+    "Bobine n’a pas pu traiter ta demande. Tu peux réessayer dans un instant.": "Bobine could not process your request. You can try again in a moment.",
+    "Bobine est indisponible. Réessaie la connexion dans un instant.": "Bobine is unavailable. Try reconnecting in a moment.",
+    "La réponse prend trop de temps. Attends un instant avant de réessayer.": "The answer is taking too long. Wait a moment before trying again.",
+    "Le service d’IA refuse la clé configurée. Vérifie la clé dans les réglages de Bobine avant de réessayer.": "The AI service rejects the configured key. Check the key in Bobine's settings before trying again.",
+    "Ajoute une clé de service dans les réglages de Bobine pour poser une question.": "Add a service key in Bobine's settings to ask a question.",
+    "Les réglages du service d’IA doivent être vérifiés avant de réessayer.": "The AI service settings need to be checked before trying again.",
+    "Le compteur de demandes est indisponible. Fais vérifier le compteur de Bobine avant de réessayer.": "The request counter is unavailable. Have Bobine's counter checked before trying again.",
+    "Cette fiche n’est plus disponible. Ouvre la bibliothèque actualisée pour choisir une vidéo.": "This page is no longer available. Open the refreshed library to choose a video.",
+    "Choisis une fiche depuis la bibliothèque avant de réessayer.": "Choose a page from the library before trying again.",
+    'question_invalide: "Écris une question de 1 à 2 000 caractères."': 'question_invalide: "Write a question of 1 to 2,000 characters."',
+    "Cette question est trop longue. Raccourcis-la avant de réessayer.": "This question is too long. Shorten it before trying again.",
+    "Bobine n’a pas pu traiter ta question. Réessaie dans un instant.": "Bobine could not process your question. Try again in a moment.",
+    "La demande n’a pas pu être lue. Recharge la page puis réessaie.": "The request could not be read. Reload the page and try again.",
+    "Cette demande est trop longue. Raccourcis ta question avant de réessayer.": "This request is too long. Shorten your question before trying again.",
+    "La conversation ne peut pas être utilisée. Commence une nouvelle conversation.": "The conversation cannot be used. Start a new conversation.",
+    "La bibliothèque n’est pas lisible pour le moment. Fais vérifier les fiches avant de réessayer.": "The library is not readable right now. Have the pages checked before trying again.",
+    "La réponse reçue n’est pas lisible. Essaie de reformuler ta question.": "The answer received is not readable. Try rephrasing your question.",
+    "Bobine n’a pas pu vérifier les sources de cette réponse. Essaie une question plus précise.": "Bobine could not verify the sources of this answer. Try a more precise question.",
+    "Le service d’IA est indisponible pour le moment. Réessaie plus tard.": "The AI service is unavailable right now. Try again later.",
+    "Demander a été désactivé sur cette installation. Ta page reste lisible.": "Ask has been turned off on this installation. Your library stays readable.",
+    "Impossible de recevoir la réponse de Bobine. Vérifie la connexion.": "Could not get Bobine's answer. Check the connection.",
+    "(e.code === \"limite\" && /quotidien|demain/i.test(e.erreur || \"\"))": "(e.code === \"limite\" && /quotidien|demain|daily|tomorrow/i.test(e.erreur || \"\"))",
+    "La limite quotidienne de questions est atteinte. Réessaie demain.": "The daily question limit has been reached. Try again tomorrow.",
+    'minutes === 1 ? "une minute" : minutes <= 60 ? minutes + " minutes" : Math.ceil(minutes / 60) + " heures";':
+    'minutes === 1 ? "a minute" : minutes <= 60 ? minutes + " minutes" : Math.ceil(minutes / 60) + " hours";',
+    '"Bobine a reçu trop de demandes. Patiente " + duree + " avant de réessayer."': '"Bobine received too many requests. Wait " + duree + " before trying again."',
+    '"Bobine a reçu trop de demandes. Patiente une minute avant de réessayer."': '"Bobine received too many requests. Wait a minute before trying again."',
+    'annoncer(texte + " Ta question est conservée. Aucun nouvel envoi automatique.", true);': 'annoncer(texte + " Your question is kept. Nothing is sent again automatically.", true);',
+    'annoncer("Écris une question de 1 à 2 000 caractères.", true);': 'annoncer("Write a question of 1 to 2,000 characters.", true);',
+    '"Bobine cherche dans ta sélection…"': '"Bobine is searching your selection…"',
+    "La réponse est prête. Consulte les fiches sources pour vérifier.": "The answer is ready. Check the source pages to verify it.",
+    # --- profil
+    "Ton profil est trop long : garde l’essentiel.": "Your profile is too long: keep the essentials.",
+    "Une ligne qui commence par # serait ignorée. Retire ce # ou place-le plus loin.": "A line starting with # would be ignored. Remove the # or move it further along.",
+    'titre.className = "encadre-titre"; titre.textContent = "Pour toi";': 'titre.className = "encadre-titre"; titre.textContent = "For you";',
+    'titre.textContent = texte ? "Ce que Bobine sait de toi" : "Pas encore de profil";': 'titre.textContent = texte ? "What Bobine knows about you" : "No profile yet";',
+    "C’est facultatif : tout fonctionne sans.": "It is optional: everything works without it.",
+    "Ton profil a changé : ce bloc se met à jour au fil des prochains passages.": "Your profile has changed: this block updates over the next runs.",
+    "Le champ est vide. Clique sur Enregistrer pour retirer ton profil.": "The field is empty. Click Save to remove your profile.",
+    '"Enregistrement…"': '"Saving…"',
+    "C’est enregistré. Les blocs « Pour toi » se mettent à jour au fil des prochains passages.": "Saved. The “For you” blocks update over the next runs.",
+    "Ton profil est retiré. Les blocs « Pour toi » disparaîtront au prochain passage.": "Your profile is removed. The “For you” blocks will disappear on the next run.",
+    "Ton profil a été modifié ailleurs. Recharge la page pour voir la dernière version. Ton texte reste dans le champ.": "Your profile was changed elsewhere. Reload the page to see the latest version. Your text stays in the field.",
+    "Le profil contient des caractères non pris en charge. Retire-les puis réessaie.": "The profile contains unsupported characters. Remove them and try again.",
+    "Ton profil est un fichier particulier : modifie-le directement dans le dossier Bobine.": "Your profile is a special file: edit it directly in the Bobine folder.",
+    "Un enregistrement est déjà en cours. Réessaie dans un instant.": "A save is already in progress. Try again in a moment.",
+    "La modification du profil a été désactivée sur cette installation. Ton profil reste dans Mon profil.txt.": "Editing the profile has been turned off on this installation. Your profile stays in Mon profil.txt.",
+    "La connexion à Bobine a expiré. Recharge la page puis réessaie.": "The connection to Bobine has expired. Reload the page and try again.",
+    "Trop de demandes. Patiente une minute avant de réessayer.": "Too many requests. Wait a minute before trying again.",
+    "L’enregistrement n’a pas abouti. Ton texte reste dans le champ : réessaie dans un instant.": "Saving did not work. Your text stays in the field: try again in a moment.",
+    # --- carte
+    'aria-label="Thème"': 'aria-label="Theme"',
+    "</svg>Carte des thèmes</span>": "</svg>Topic map</span>",
+    'aria-label="Zoom avant"': 'aria-label="Zoom in"',
+    'aria-label="Zoom arrière"': 'aria-label="Zoom out"',
+    'title="Clair" aria-label="Thème clair"': 'title="Light" aria-label="Light theme"',
+    'title="Sombre" aria-label="Thème sombre"': 'title="Dark" aria-label="Dark theme"',
+    'title="Système" aria-label="Thème système"': 'title="System" aria-label="System theme"',
+    'aria-label="Aimant : les points reviennent en place" aria-pressed="true" title="Aimant : les points reviennent en place"':
+    'aria-label="Magnet: the dots return to their place" aria-pressed="true" title="Magnet: the dots return to their place"',
+    "vidéo · <span": "video · <span",
+    "thème (taille = nombre de fiches)": "topic (size = number of pages)",
+    "date : ancien <span": "date: older <span",
+    "</span> récent</div>": "</span> newer</div>",
+    "Clique un thème pour filtrer la liste · une vidéo pour l'aperçu · glisse pour déplacer (🧲 règle le retour) · pince pour zoomer":
+    "Click a topic to filter the list · a video for the preview · drag to move (🧲 sets the return) · pinch to zoom",
+    'aria-label="Aperçu de la fiche"': 'aria-label="Page preview"',
+    'aria-label="Fermer"': 'aria-label="Close"',
+    ">Lire la fiche</a>": ">Read the page</a>",
+    ">Voir la vidéo ↗</a>": ">Watch the video ↗</a>",
+    ">Explorer ce thème</a>": ">Explore this topic</a>",
+    '"Aimant allumé : les points reviennent en place" : "Libre : les points restent où tu les poses"':
+    '"Magnet on: the dots return to their place" : "Free: the dots stay where you drop them"',
+    'pluriel(nf, "fiche") + " · " + pluriel(THEMES.length, "thème")': 'pluriel(nf, "page") + " · " + pluriel(THEMES.length, "topic")',
+    '" sans thème"': '" without a topic"',
+    '"Explorer « " + f.themes[0] + " »"': '"Explore “" + f.themes[0] + "”"',
+}
 
 
 def lien_sur(lien):
@@ -1772,6 +2187,10 @@ MOIS_LONGS = ["janvier", "février", "mars", "avril", "mai", "juin",
               "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin",
                "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+MOIS_LONGS_EN = ["January", "February", "March", "April", "May", "June",
+                 "July", "August", "September", "October", "November", "December"]
+MOIS_COURTS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 def normaliser_lien(lien):
@@ -1819,7 +2238,8 @@ def libelle_mois(date_iso):
     """'2026-10-08' → 'Octobre 2026' (vide si la date manque)."""
     try:
         annee, mois = date_iso.split("-")[0], int(date_iso.split("-")[1])
-        return MOIS_LONGS[mois - 1].capitalize() + " " + annee
+        noms = MOIS_LONGS if langue_courante() == "fr" else MOIS_LONGS_EN
+        return noms[mois - 1].capitalize() + " " + annee
     except (ValueError, IndexError):
         return ""
 
@@ -1828,7 +2248,8 @@ def formater_date(date_iso):
     """'2026-10-08' → '8 oct. 2026' (vide si la date manque)."""
     try:
         annee, mois, jour = date_iso[:10].split("-")
-        return str(int(jour)) + " " + MOIS_COURTS[int(mois) - 1] + " " + annee
+        noms = MOIS_COURTS if langue_courante() == "fr" else MOIS_COURTS_EN
+        return str(int(jour)) + " " + noms[int(mois) - 1] + " " + annee
     except (ValueError, IndexError):
         return ""
 
@@ -2092,12 +2513,12 @@ def rendre_chips(entrees):
     """Pastilles de thèmes en HTML statique (triées par fréquence), précédées de « Tout »."""
     comptes = {}
     for e in entrees:
-        for t in themes_visibles(e):
-            comptes[t] = comptes.get(t, 0) + 1
+        for theme in themes_visibles(e):
+            comptes[theme] = comptes.get(theme, 0) + 1
     if not comptes:
         return ""
     paires = sorted(comptes.items(), key=lambda kv: (-kv[1], kv[0]))
-    return ('<button type="button" class="chip on" data-t="" aria-pressed="true">Tout</button>'
+    return ('<button type="button" class="chip on" data-t="" aria-pressed="true">' + t("Tout") + '</button>'
             + "".join(
                 '<button type="button" class="chip" data-t="' + html.escape(t, quote=True)
                 + '" aria-pressed="false">' + html.escape(t)
@@ -2109,7 +2530,7 @@ def meta_html(e, complete=False):
     date = formater_date(e.get("date", ""))
     if date and e.get("heure"):
         date += " · " + e["heure"]
-    morceaux = [glyphe_plateforme(e.get("plateforme", "")) + "<span>" + html.escape(e["auteur"] or "Auteur inconnu") + "</span>"]
+    morceaux = [glyphe_plateforme(e.get("plateforme", "")) + "<span>" + html.escape(e["auteur"] or t("Auteur inconnu")) + "</span>"]
     if complete:
         nom = LIBELLES_PLATEFORMES.get(e.get("plateforme", ""))
         if nom:
@@ -2117,7 +2538,7 @@ def meta_html(e, complete=False):
         if e.get("duree"):
             morceaux.append("<span>" + html.escape(e["duree"]) + "</span>")
         if date:
-            morceaux.append("<span>Enregistrée le " + html.escape(date) + "</span>")
+            morceaux.append("<span>" + t("Enregistrée le ") + html.escape(date) + "</span>")
     elif date:
         morceaux.append("<span>" + html.escape(date) + "</span>")
     return '<span class="sep">·</span>'.join(morceaux)
@@ -2142,7 +2563,7 @@ def rendre_carte(e):
     memo = e.get("memo") or {}
     extras = memo.get("a_retenir", []) + ([memo["memo"]["idee"]] + memo["memo"]["points"] if memo else [])
     texte_filtre = " ".join([e["titre"], e["auteur"], resume] + themes_visibles(e) + extras)
-    corps = ('<span class="pastille attente">' + ICONE_HORLOGE + "Résumé à venir</span>" if attente
+    corps = ('<span class="pastille attente">' + ICONE_HORLOGE + t("Résumé à venir") + "</span>" if attente
              else '<p class="res">' + html.escape(resume) + "</p>")
     return (
         '<a class="carte" href="#' + e["id"] + '" data-fiche="' + e["id"]
@@ -2161,8 +2582,8 @@ def rendre_carte(e):
 def rendre_liste(entrees):
     """Les cartes dans la grille, précédées d'un séparateur de mois (plus récentes d'abord)."""
     if not entrees:
-        return ('<p class="vide">Aucune vidéo pour l\'instant. '
-                "Partage une vidéo depuis ton téléphone : elle apparaîtra ici.</p>")
+        return ('<p class="vide">' + t("Aucune vidéo pour l'instant. ")
+                + t("Partage une vidéo depuis ton téléphone : elle apparaîtra ici.") + "</p>")
     parties = []
     mois_courant = None
     for e in entrees:
@@ -2179,20 +2600,20 @@ def rendre_timeline(entrees):
     if not entrees:
         return ""
     aujourd_hui = datetime.now(CASABLANCA).date()
-    libelles = {aujourd_hui.isoformat(): "Aujourd'hui",
-                (aujourd_hui - timedelta(days=1)).isoformat(): "Hier"}
-    parties = ['<nav class="timeline" aria-label="Chronologie">']
+    libelles = {aujourd_hui.isoformat(): t("Aujourd'hui"),
+                (aujourd_hui - timedelta(days=1)).isoformat(): t("Hier")}
+    parties = ['<nav class="timeline" aria-label="' + t("Chronologie") + '">']
     jour = None
     for e in entrees:
         if e["date"] != jour:
             if jour is not None:
                 parties.append("</div>")
             jour = e["date"]
-            label = libelles.get(jour, formater_date(jour) or "Date inconnue")
+            label = libelles.get(jour, formater_date(jour) or t("Date inconnue"))
             parties.append('<div class="timeline-jour"><strong>' + html.escape(label) + "</strong>")
         ancre = html.escape(e["id"], quote=True)
         parties.append('<a href="#' + ancre + '" data-fiche="' + ancre + '">'
-                       + html.escape(e["heure"] or "Heure inconnue")
+                       + html.escape(e["heure"] or t("Heure inconnue"))
                        + "<span>" + html.escape(e["titre"]) + "</span></a>")
     parties.append("</div></nav>")
     return "".join(parties)
@@ -2201,15 +2622,15 @@ def rendre_timeline(entrees):
 def bloc_a_retenir(memo):
     if not memo or not memo.get("a_retenir"):
         return ""
-    return ('<div class="encadre"><div class="encadre-titre">À retenir</div><ol class="retenir">'
+    return ('<div class="encadre"><div class="encadre-titre">' + t("À retenir") + '</div><ol class="retenir">'
             + "".join('<li><span class="num">' + str(i) + "</span><span>" + html.escape(r) + "</span></li>"
                       for i, r in enumerate(memo["a_retenir"], 1))
             + "</ol></div>")
 
 
-POUR_TOI_EN_ATTENTE = (
-    '<div class="encadre platine pourtoi-attente"><div class="encadre-titre">Pour toi</div>'
-    "<p>Ton profil a changé : ce bloc se met à jour au fil des prochains passages.</p></div>")
+def pour_toi_en_attente():
+    return ('<div class="encadre platine pourtoi-attente"><div class="encadre-titre">' + t("Pour toi") + '</div>'
+            "<p>" + t("Ton profil a changé : ce bloc se met à jour au fil des prochains passages.") + "</p></div>")
 
 
 def bloc_pour_toi(memo, profil):
@@ -2221,27 +2642,27 @@ def bloc_pour_toi(memo, profil):
         trace = memo.get("profil", "")
         if trace and trace != empreinte_profil(profil):
             # Calculé pour un ancien profil : ne pas présenter un conseil périmé.
-            return POUR_TOI_EN_ATTENTE
+            return pour_toi_en_attente()
         return ('<div class="encadre pourtoi" data-profil="' + html.escape(trace) + '">'
-                '<div class="encadre-titre">Pour toi'
-                '<span class="encadre-sous">d\'après ton profil</span></div><p>'
+                '<div class="encadre-titre">' + t("Pour toi")
+                + '<span class="encadre-sous">' + t("d'après ton profil") + '</span></div><p>'
                 + html.escape(memo["pour_toi"]) + "</p></div>")
     if not profil:
-        return ('<div class="encadre platine"><div class="encadre-titre">Pour toi</div>'
-                '<p>Décris-toi en quelques lignes dans ton <a href="#profil">profil</a>, '
-                "et Bobine te dira ce que chaque vidéo t'apporte.</p></div>")
+        return ('<div class="encadre platine"><div class="encadre-titre">' + t("Pour toi") + '</div>'
+                "<p>" + t("Décris-toi en quelques lignes dans ton ") + '<a href="#profil">' + t("profil") + "</a>"
+                + t(", et Bobine te dira ce que chaque vidéo t'apporte.") + "</p></div>")
     return ""   # profil tout neuf : « Pour toi » arrive au prochain passage
 
 
 def rendre_memo(memo):
     m = memo["memo"]
-    html_memo = "<h3>L'idée centrale</h3><p>" + html.escape(m["idee"]) + "</p>"
+    html_memo = "<h3>" + t("L'idée centrale") + "</h3><p>" + html.escape(m["idee"]) + "</p>"
     if m["points"]:
-        html_memo += "<h3>Les points clés</h3><ul>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["points"]) + "</ul>"
+        html_memo += "<h3>" + t("Les points clés") + "</h3><ul>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["points"]) + "</ul>"
     if m["etapes"]:
-        html_memo += "<h3>Les étapes</h3><ol>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["etapes"]) + "</ol>"
+        html_memo += "<h3>" + t("Les étapes") + "</h3><ol>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["etapes"]) + "</ol>"
     if m["outils"]:
-        html_memo += "<h3>Outils et ressources cités</h3><ul>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["outils"]) + "</ul>"
+        html_memo += "<h3>" + t("Outils et ressources cités") + "</h3><ul>" + "".join("<li>" + html.escape(x) + "</li>" for x in m["outils"]) + "</ul>"
     return '<div class="lecture memo">' + html_memo + "</div>"
 
 
@@ -2254,9 +2675,10 @@ def rendre_fiche(e, par_id, profil=""):
     a_transcript = bool(paras)
 
     if attente:
-        bref = ('<div class="encadre resume-attente"><strong>Résumé à venir</strong>'
-                "Ta vidéo est bien enregistrée. Bobine prépare son résumé et réessaiera automatiquement si besoin."
-                + (' En attendant, tu peux lire la <a href="#' + id_ + '" data-vers="transcript">transcription complète</a>.'
+        bref = ('<div class="encadre resume-attente"><strong>' + t("Résumé à venir") + '</strong>'
+                + t("Ta vidéo est bien enregistrée. Bobine prépare son résumé et réessaiera automatiquement si besoin.")
+                + ((t(" En attendant, tu peux lire la ") + '<a href="#' + id_ + '" data-vers="transcript">'
+                    + t("transcription complète") + "</a>.")
                    if a_transcript else "")
                 + "</div>")
     else:
@@ -2265,37 +2687,40 @@ def rendre_fiche(e, par_id, profil=""):
 
     if a_transcript:
         transcript = ('<label class="chercher">' + ICONE_LOUPE
-                      + '<input type="search" placeholder="Chercher dans la transcription…" '
-                        'aria-label="Chercher dans la transcription"><span class="compte"></span></label>'
+                      + '<input type="search" placeholder="' + t("Chercher dans la transcription…") + '" '
+                        'aria-label="' + t("Chercher dans la transcription") + '"><span class="compte"></span></label>'
                       + '<div class="lecture transcript">'
                       + "".join("<p>" + html.escape(p) + "</p>" for p in paras) + "</div>")
     else:
-        transcript = ('<div class="encadre"><strong>Pas de transcription</strong>'
-                      "Cette vidéo ne contient pas de parole, ou son texte n'a pas pu être récupéré.</div>")
+        transcript = ('<div class="encadre"><strong>' + t("Pas de transcription") + '</strong>'
+                      + t("Cette vidéo ne contient pas de parole, ou son texte n'a pas pu être récupéré.") + "</div>")
     if e.get("description"):
-        transcript += ('<details class="description"><summary>Description publiée avec la vidéo</summary><p>'
+        transcript += ('<details class="description"><summary>' + t("Description publiée avec la vidéo") + '</summary><p>'
                        + html.escape(e["description"]) + "</p></details>")
 
     memo = e.get("memo")
     niveaux = (
-        '<div class="niveaux" role="tablist" aria-label="Niveau de lecture">'
+        '<div class="niveaux" role="tablist" aria-label="' + t("Niveau de lecture") + '">'
         '<button type="button" class="niveau" role="tab" data-niveau="bref" '
-        'data-aide="Pour savoir en 30 secondes si cette vidéo t\'intéresse." aria-selected="true">En bref</button>'
+        'data-aide="' + t("Pour savoir en 30 secondes si cette vidéo t'intéresse.") + '" aria-selected="true">'
+        + t("En bref") + '</button>'
         + ('<button type="button" class="niveau" role="tab" data-niveau="memo" '
-           'data-aide="La note complète, organisée pour être relue." aria-selected="false">Mémo</button>' if memo else "")
+           'data-aide="' + t("La note complète, organisée pour être relue.") + '" aria-selected="false">'
+           + t("Mémo") + '</button>' if memo else "")
         + '<button type="button" class="niveau" role="tab" data-niveau="transcript" '
-        'data-aide="Tout ce qui est dit dans la vidéo, mot pour mot." aria-selected="false">Transcription</button>'
+        'data-aide="' + t("Tout ce qui est dit dans la vidéo, mot pour mot.") + '" aria-selected="false">'
+        + t("Transcription") + '</button>'
         '</div><p class="aide"></p>'
     )
-    section_memo = ('<section class="section-niveau" data-niveau="memo"><h2 class="titre-niveau">Mémo</h2>'
+    section_memo = ('<section class="section-niveau" data-niveau="memo"><h2 class="titre-niveau">' + t("Mémo") + '</h2>'
                     + rendre_memo(memo) + "</section>") if memo else ""
     lien = lien_sur(e.get("lien", ""))
     bouton = ('<a class="btn" href="' + html.escape(lien, quote=True)
-              + '" target="_blank" rel="noopener noreferrer">' + ICONE_LECTURE + "Voir la vidéo</a>") if lien else ""
+              + '" target="_blank" rel="noopener noreferrer">' + ICONE_LECTURE + t("Voir la vidéo") + "</a>") if lien else ""
     lies = [par_id[i] for i in e.get("lies", []) if i in par_id]
     bloc_lies = ""
     if lies:
-        bloc_lies = ('<div class="cote-bloc"><h3>Dans ta bibliothèque</h3>'
+        bloc_lies = ('<div class="cote-bloc"><h3>' + t("Dans ta bibliothèque") + '</h3>'
                      + "".join('<a class="lie" href="#' + l["id"] + '"><strong>' + html.escape(l["titre"])
                                + "</strong><span>" + html.escape(l["auteur"] or "")
                                + (" · " + html.escape(formater_date(l.get("date", ""))) if l.get("date") else "")
@@ -2304,7 +2729,7 @@ def rendre_fiche(e, par_id, profil=""):
     themes = themes_visibles(e)
     bloc_themes = ""
     if themes:
-        bloc_themes = ('<div class="cote-bloc"><h3>Thèmes</h3><div class="themes-fiche">'
+        bloc_themes = ('<div class="cote-bloc"><h3>' + t("Thèmes") + '</h3><div class="themes-fiche">'
                        + "".join('<a class="pastille" href="#bibliotheque" data-filtre="'
                                  + html.escape(t, quote=True) + '">' + html.escape(t) + "</a>" for t in themes)
                        + "</div></div>")
@@ -2319,20 +2744,20 @@ def rendre_fiche(e, par_id, profil=""):
                               ("duree", e.get("duree") or "")))
     return (
         '<article class="fiche" id="' + id_ + '" aria-labelledby="t-' + id_ + '"' + meta_export + '>'
-        + '<a class="retour" href="#bibliotheque">' + ICONE_RETOUR + "Bibliothèque</a>"
+        + '<a class="retour" href="#bibliotheque">' + ICONE_RETOUR + t("Bibliothèque") + "</a>"
         + '<div class="fiche-grille"><div>'
         + '<h1 id="t-' + id_ + '">' + html.escape(e["titre"]) + "</h1>"
         + '<div class="meta">' + meta_html(e, complete=True) + "</div>"
         + '<div class="actions-fiche">' + bouton
         + '<a class="btn demander-acces" href="#demander" data-demander-fiche="'
-        + html.escape(id_, quote=True) + '" hidden>Poser une question sur cette vidéo</a>'
-        + '<button type="button" class="btn telecharger-fiche" hidden>Télécharger la fiche</button>'
-        + '<button type="button" class="btn supprimer-fiche" hidden>Supprimer la fiche</button>'
+        + html.escape(id_, quote=True) + '" hidden>' + t("Poser une question sur cette vidéo") + '</a>'
+        + '<button type="button" class="btn telecharger-fiche" hidden>' + t("Télécharger la fiche") + '</button>'
+        + '<button type="button" class="btn supprimer-fiche" hidden>' + t("Supprimer la fiche") + '</button>'
         + "</div>"
         + niveaux
-        + '<section class="section-niveau" data-niveau="bref"><h2 class="titre-niveau">En bref</h2>' + bref + "</section>"
+        + '<section class="section-niveau" data-niveau="bref"><h2 class="titre-niveau">' + t("En bref") + '</h2>' + bref + "</section>"
         + section_memo
-        + '<section class="section-niveau" data-niveau="transcript"><h2 class="titre-niveau">Transcription</h2>'
+        + '<section class="section-niveau" data-niveau="transcript"><h2 class="titre-niveau">' + t("Transcription") + '</h2>'
         + transcript + "</section>"
         + "</div>"
         + '<aside class="cote">' + bloc_lies + bloc_themes + "</aside>"
@@ -2348,47 +2773,48 @@ def rendre_fiches(entrees, profil=""):
 def rendre_profil(profil, chemin=FICHIER_PROFIL):
     """La page Profil : le texte actuel, à quoi il sert, comment le changer."""
     if profil:
-        actuel = ('<div class="encadre platine" id="profil-actuel"><div class="encadre-titre">Ce que Bobine sait de toi</div>'
+        actuel = ('<div class="encadre platine" id="profil-actuel"><div class="encadre-titre">' + t("Ce que Bobine sait de toi") + '</div>'
                   '<p class="profil-texte" id="profil-actuel-texte">' + html.escape(profil) + "</p></div>")
     else:
-        actuel = ('<div class="encadre platine" id="profil-actuel"><div class="encadre-titre">Pas encore de profil</div>'
-                  "<p>C'est facultatif : tout fonctionne sans. Avec quelques lignes sur toi, chaque fiche "
-                  "gagne un bloc « Pour toi » qui dit ce que la vidéo t'apporte.</p></div>")
+        actuel = ('<div class="encadre platine" id="profil-actuel"><div class="encadre-titre">'
+                  + t("Pas encore de profil") + '</div>'
+                  "<p>" + t("C'est facultatif : tout fonctionne sans. Avec quelques lignes sur toi, chaque fiche ")
+                  + t("gagne un bloc « Pour toi » qui dit ce que la vidéo t'apporte.") + "</p></div>")
     nom = html.escape(FICHIER_PROFIL)
     maximum = str(TAILLE_MAX_PROFIL)
     formulaire = (
         '<form class="demander-form profil-form" id="profil-form" hidden>'
-        '<label for="profil-texte">Modifier ton profil</label>'
+        '<label for="profil-texte">' + t("Modifier ton profil") + '</label>'
         '<textarea id="profil-texte" name="profil" rows="7" maxlength="' + maximum + '" autocomplete="off" '
         'aria-describedby="profil-limite profil-aide" disabled '
-        'placeholder="Par exemple : je vends mes créations en ligne et je cherche des idées pour me faire connaître.">'
+        'placeholder="' + t("Par exemple : je vends mes créations en ligne et je cherche des idées pour me faire connaître.") + '">'
         + html.escape(profil) + "</textarea>"
         '<div class="demander-actions">'
         '<span class="demander-note" id="profil-limite"><span id="profil-compte">'
-        + str(len(profil)) + "</span> / " + maximum + " caractères</span>"
+        + str(len(profil)) + "</span> / " + maximum + t(" caractères") + "</span>"
         '<span class="profil-boutons">'
-        '<button class="btn btn-discret" id="profil-vider" type="button" disabled>Vider</button>'
-        '<button class="btn" id="profil-enregistrer" type="submit" disabled>Enregistrer</button>'
+        '<button class="btn btn-discret" id="profil-vider" type="button" disabled>' + t("Vider") + '</button>'
+        '<button class="btn" id="profil-enregistrer" type="submit" disabled>' + t("Enregistrer") + '</button>'
         "</span></div>"
-        '<p class="demander-note" id="profil-aide">Enregistrer ne coûte rien : les blocs « Pour toi » '
-        "se mettent à jour au fil des prochains passages. Une ligne ne peut pas commencer par #.</p>"
+        '<p class="demander-note" id="profil-aide">' + t("Enregistrer ne coûte rien : les blocs « Pour toi » ")
+        + t("se mettent à jour au fil des prochains passages. Une ligne ne peut pas commencer par #.") + "</p>"
         '<p class="demander-statut" id="profil-statut" role="status" aria-live="polite" aria-atomic="true"></p>'
         "</form>"
     )
     return (
-        '<section class="vue-profil" id="profil" aria-label="Profil">'
-        '<a class="retour" href="#bibliotheque">' + ICONE_RETOUR + "Bibliothèque</a>"
-        '<h1 class="titre">Ton profil</h1>'
-        '<p class="sous">Quelques lignes suffisent : ce que tu fais, ce qui t\'intéresse, ce que tu cherches dans tes vidéos.</p>'
+        '<section class="vue-profil" id="profil" aria-label="' + t("Profil") + '">'
+        '<a class="retour" href="#bibliotheque">' + ICONE_RETOUR + t("Bibliothèque") + "</a>"
+        '<h1 class="titre">' + t("Ton profil") + '</h1>'
+        '<p class="sous">' + t("Quelques lignes suffisent : ce que tu fais, ce qui t'intéresse, ce que tu cherches dans tes vidéos.") + '</p>'
         '<div class="lecture" style="margin-top:24px">' + actuel + formulaire
-        + '<div class="encadre" id="profil-fichier"><div class="encadre-titre">Pour le modifier</div><p>'
-        "Ouvre le fichier « " + nom + " » dans ton dossier Bobine, écris ou change quelques lignes, "
-        "puis enregistre. Bobine met à jour les blocs « Pour toi » au fil des prochains passages.</p>"
-        '<details class="description"><summary>Bobine tourne sur un serveur ?</summary>'
-        "<p>Connecte-toi au serveur, puis ouvre le fichier avec un éditeur de texte :<br>"
+        + '<div class="encadre" id="profil-fichier"><div class="encadre-titre">' + t("Pour le modifier") + '</div><p>'
+        + t("Ouvre le fichier « ") + nom + t(" » dans ton dossier Bobine, écris ou change quelques lignes, ")
+        + t("puis enregistre. Bobine met à jour les blocs « Pour toi » au fil des prochains passages.") + "</p>"
+        '<details class="description"><summary>' + t("Bobine tourne sur un serveur ?") + '</summary>'
+        "<p>" + t("Connecte-toi au serveur, puis ouvre le fichier avec un éditeur de texte :") + "<br>"
         "<code>nano " + html.escape(shlex.quote(str(chemin))) + "</code></p></details></div>"
-        '<p class="aide" style="margin-top:18px">Ton profil est envoyé à ton service d\'IA avec les demandes de '
-        "résumé, comme le texte des vidéos. Évite d'y mettre des informations sensibles.</p>"
+        '<p class="aide" style="margin-top:18px">' + t("Ton profil est envoyé à ton service d'IA avec les demandes de ")
+        + t("résumé, comme le texte des vidéos. Évite d'y mettre des informations sensibles.") + "</p>"
         "</div></section>"
     )
 
@@ -2439,7 +2865,15 @@ def main():
     ap.add_argument("--vault", default=str(VAULT))
     args = ap.parse_args()
     vault = Path(args.vault)
+    global _LANGUE
+    _LANGUE = langue_interface(Path(__file__).resolve().parent, vault)
+    try:
+        generer(vault)
+    finally:
+        _LANGUE = None
 
+
+def generer(vault):
     cfg = lire_config(Path(__file__).resolve().parent, vault)
     nom = cfg.get("NOM") or NOM_DEFAUT
     nom_html = html.escape(nom)
@@ -2460,12 +2894,11 @@ def main():
                   for e in entrees]
     donnees = json.dumps(pour_carte, ensure_ascii=False).replace("<", "\\u003c")
 
-    lien_carte = '<a class="lien-carte" href="graph.html">Carte des thèmes</a>'
-    lien_carte_mobile = '<a class="lien-carte-mobile" href="graph.html">Voir la carte des thèmes</a>'
+    lien_carte = '<a class="lien-carte" href="graph.html">' + t("Carte des thèmes") + "</a>"
+    lien_carte_mobile = '<a class="lien-carte-mobile" href="graph.html">' + t("Voir la carte des thèmes") + "</a>"
     # Le nom et le lien « Carte » se règlent sur le MODÈLE, avant d'insérer les
     # fiches : le contenu des fiches n'est ainsi jamais modifié par erreur.
-    modele_liste = TEMPLATE_LISTE.replace("Vault · mes vidéos sauvegardées",
-                                          nom_html + " · mes vidéos sauvegardées")
+    modele_liste = nommer_modele(traduire_modele(TEMPLATE_LISTE), "Vault · mes vidéos sauvegardées", nom_html)
     if not carte:
         modele_liste = modele_liste.replace(lien_carte, "").replace(lien_carte_mobile, "")
     valeurs_liste = {
@@ -2475,56 +2908,56 @@ def main():
         "__CHIPS__": rendre_chips(entrees),
         "__STATS__": str(len(entrees)) + " / " + str(len(entrees)),
         "__DATE__": datetime.now().strftime("%d/%m/%Y %H:%M"),
-        "__COUNT__": pluriel(len(entrees), "vidéo"),
-        "__COMPTE__": pluriel(len(entrees), "vidéo") + (" enregistrée" if len(entrees) < 2 else " enregistrées"),
+        "__COUNT__": pluriel(len(entrees), t("vidéo")),
+        "__COMPTE__": pluriel(len(entrees), t("vidéo")) + (t(" enregistrée") if len(entrees) < 2 else t(" enregistrées")),
         "__FICHES__": rendre_fiches(entrees, profil),
         "__PROFIL__": rendre_profil(profil, vault / FICHIER_PROFIL),
     }
     page = remplir(modele_liste, valeurs_liste)
     ecrire_atomique(vault / "vault.html", page)
-    print(f"vault.html généré — {pluriel(len(entrees), 'fiche')}")
+    print(t("vault.html généré \u2014 ") + pluriel(len(entrees), t("fiche")))
 
     if carte and entrees and not numpy_disponible():
-        print("graph.html non régénéré : numpy absent de cet interpréteur (python du venv requis)")
+        print(t("graph.html non régénéré : numpy absent de cet interpréteur (python du venv requis)"))
     if carte and entrees and numpy_disponible():
         pos = positions_initiales(pour_carte)
         vus_themes = {}
         for e in pour_carte:
-            for t in e["themes"]:
-                vus_themes[t] = vus_themes.get(t, 0) + 1
-        themes_graphe = [{"nom": t, "n": n} for t, n in vus_themes.items()]
+            for theme in e["themes"]:
+                vus_themes[theme] = vus_themes.get(theme, 0) + 1
+        themes_graphe = [{"nom": theme, "n": n} for theme, n in vus_themes.items()]
         nb_themes = len(themes_graphe)
-        modele_graphe = TEMPLATE_GRAPHE.replace("Vault · carte des thèmes", nom_html + " · carte des thèmes")
+        modele_graphe = nommer_modele(traduire_modele(TEMPLATE_GRAPHE), "Vault · carte des thèmes", nom_html)
         graphe = remplir(modele_graphe, {
             "__FAVICON__": favicon(),
             "__ENTREES__": donnees,
             "__POS__": json.dumps(pos),
             "__THEMES__": json.dumps(themes_graphe, ensure_ascii=False).replace("<", "\\u003c"),
             "__SVG__": svg_statique(pour_carte, pos),
-            "__STATS_G__": pluriel(len(entrees), "fiche") + " · " + pluriel(nb_themes, "thème"),
+            "__STATS_G__": pluriel(len(entrees), t("fiche")) + " · " + pluriel(nb_themes, t("thème")),
         })
         ecrire_atomique(vault / "graph.html", graphe)
-        print("graph.html généré — la carte du graphe")
+        print(t("graph.html généré \u2014 la carte du graphe"))
     elif not carte:
-        print("carte désactivée (CARTE=non dans config.env)")
+        print(t("carte désactivée (CARTE=non dans config.env)"))
 
     # Copie iCloud (pour l'iPhone) : uniquement vault.html (fiches complètes et
     # transcriptions comprises, tout tient dans ce fichier), et seulement quand
     # on génère bien le Vault principal (= le dossier de ce script). Le graph
     # reste sur le Mac (décision utilisateur : pas besoin sur l'iPhone).
     if sys.platform != "darwin":
-        print("copie iCloud ignorée (macOS uniquement).")
+        print(t("copie iCloud ignorée (macOS uniquement)."))
     elif not sync_icloud:
-        print("copie iCloud désactivée (SYNC_ICLOUD=non dans config.env).")
+        print(t("copie iCloud désactivée (SYNC_ICLOUD=non dans config.env)."))
     elif vault.resolve() == Path(__file__).resolve().parent:
         try:
             icloud.mkdir(parents=True, exist_ok=True)
             ecrire_atomique(icloud / "vault.html", page.replace(lien_carte, "").replace(lien_carte_mobile, ""))
-            print(f"copie iCloud : {icloud} (vault.html seulement)")
+            print(t("copie iCloud : ") + f"{icloud}" + t(" (vault.html seulement)"))
         except OSError as e:
-            print(f"copie iCloud impossible : {e}")
+            print(t("copie iCloud impossible : ") + str(e))
     else:
-        print("vault différent du dossier du script — pas de copie iCloud (test ou usage local).")
+        print(t("vault différent du dossier du script \u2014 pas de copie iCloud (test ou usage local)."))
 
 
 if __name__ == "__main__":

@@ -158,7 +158,9 @@ fabriquer : le même domaine HTTPS que ta page sert aussi l'envoi de liens.
    le dossier `extension/` du dépôt ;
 3. clique sur l'icône **Envoyer à Bobine**, colle la ligne de couplage, puis
    **Connecter**. L'extension répond « Connecté à https://ton-domaine.tld »,
-   « Jeton refusé par le serveur » ou « Serveur injoignable ».
+   « Jeton refusé par le serveur » ou « Serveur injoignable ». Elle parle
+   anglais par défaut et français quand le navigateur est en français
+   (`_locales/`), c'est ce français qui est décrit ici.
 
 Un domaine nu (`ton-domaine.tld`) est accepté dans le champ, avec le jeton à
 saisir dans « Réglages manuels » (adresse du serveur, jeton, **Enregistrer**,

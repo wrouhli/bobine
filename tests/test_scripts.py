@@ -7,6 +7,7 @@ Lancement (aucune dépendance à installer, bash requis) :
     python3 -m unittest discover -s tests
 """
 
+import os
 import re
 import shutil
 import subprocess
@@ -53,6 +54,65 @@ class LectureConfig(unittest.TestCase):
         self.assertEqual(notif, 'curl -d "$NOTIF_MESSAGE" https://ntfy.sh/x')
         self.assertEqual(inbox, "$(touch " + str(Path(dossier) / "execute") + ")")
         self.assertNotEqual(chemin, "/nulle-part")
+
+
+@unittest.skipIf(shutil.which("bash") is None, "bash absent")
+class LangueDesScripts(unittest.TestCase):
+    """T « texte fr » « texte en » : anglais par défaut, français par LANGUE_INTERFACE."""
+
+    def _t(self, env=None, config=None):
+        with tempfile.TemporaryDirectory() as dossier:
+            dossier = Path(dossier)
+            shutil.copy2(RACINE / "page-locale.sh", dossier / "page-locale.sh")
+            if config is not None:
+                (dossier / "config.env").write_text(config, encoding="utf-8")
+            base = {cle: valeur for cle, valeur in os.environ.items() if cle != "LANGUE_INTERFACE"}
+            base.update(env or {})
+            resultat = subprocess.run(
+                [shutil.which("bash"), "-c", 'SCRIPT_DIR="$1"; . "$1/page-locale.sh"; T "bonjour" "hello"', "_", str(dossier)],
+                capture_output=True, text=True, env=base, timeout=20)
+            self.assertEqual(resultat.returncode, 0, resultat.stderr)
+            return resultat.stdout
+
+    def test_defaut_anglais(self):
+        self.assertEqual(self._t(), "hello")
+        self.assertEqual(self._t(config="NOM=Bobine\n"), "hello")
+
+    def test_francais_par_config_env_ou_environnement(self):
+        self.assertEqual(self._t(config="LANGUE_INTERFACE=fr\n"), "bonjour")
+        self.assertEqual(self._t(env={"LANGUE_INTERFACE": "fr"}), "bonjour")
+
+    def test_l_environnement_prime_sur_config_env(self):
+        self.assertEqual(self._t(env={"LANGUE_INTERFACE": "en"}, config="LANGUE_INTERFACE=fr\n"), "hello")
+
+    def test_scripts_sans_page_locale_parlent_quand_meme(self):
+        """Sans page-locale.sh, les scripts Demander l'annoncent dans la langue (environnement, config.env)."""
+        for nom in ("activer-demander.sh", "desactiver-demander.sh"):
+            with tempfile.TemporaryDirectory() as dossier:
+                dossier = Path(dossier)
+                shutil.copy2(RACINE / nom, dossier / nom)
+                for env, attendu in (({}, "page-locale.sh is missing from this folder"),
+                                     ({"LANGUE_INTERFACE": "fr"}, "Il manque le fichier page-locale.sh")):
+                    base = {cle: valeur for cle, valeur in os.environ.items() if cle != "LANGUE_INTERFACE"}
+                    base.update(env)
+                    resultat = subprocess.run([shutil.which("bash"), str(dossier / nom)], capture_output=True,
+                                              text=True, env=base, timeout=20)
+                    self.assertEqual(resultat.returncode, 1, nom)
+                    self.assertIn(attendu, resultat.stdout, nom)
+                (dossier / "config.env").write_text("LANGUE_INTERFACE=fr\n", encoding="utf-8")
+                base = {cle: valeur for cle, valeur in os.environ.items() if cle != "LANGUE_INTERFACE"}
+                resultat = subprocess.run([shutil.which("bash"), str(dossier / nom)], capture_output=True,
+                                          text=True, env=base, timeout=20)
+                self.assertIn("Il manque le fichier page-locale.sh", resultat.stdout, nom)
+
+    def test_scripts_modifies_sont_syntaxiquement_valides(self):
+        noms = ["desinstaller.sh", "desinstaller-linux.sh", "watch.sh", "watch-linux.sh", "activer-page-web.sh",
+                "activer-demander.sh", "desactiver-demander.sh", "ouvrir-ma-page.sh"]
+        for nom in noms:
+            chemin = RACINE / nom
+            if chemin.is_file():
+                resultat = subprocess.run([shutil.which("bash"), "-n", str(chemin)], capture_output=True, text=True)
+                self.assertEqual(resultat.returncode, 0, nom + " : " + resultat.stderr)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now bobine-page.service bobine-tunnel.service
 [Unit]
-Description=Bobine — tunnel Cloudflare (page à distance)
+Description=Bobine: Cloudflare tunnel (remote page)
 After=network-online.target
 Wants=network-online.target
 
