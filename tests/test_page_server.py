@@ -8,14 +8,34 @@ Lancement (aucune dépendance à installer) :
 """
 
 import base64
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import page_server  # noqa: E402
+
+
+_LANGUE_AVANT = None
+
+
+def setUpModule():
+    """Ces tests vérifient les textes français : le défaut est l'anglais, on pose fr.
+    (Pas de mock.patch.start() : mock.patch.stopall() des tests l'annulerait.)"""
+    global _LANGUE_AVANT
+    _LANGUE_AVANT = os.environ.get("LANGUE_INTERFACE")
+    os.environ["LANGUE_INTERFACE"] = "fr"
+
+
+def tearDownModule():
+    if _LANGUE_AVANT is None:
+        os.environ.pop("LANGUE_INTERFACE", None)
+    else:
+        os.environ["LANGUE_INTERFACE"] = _LANGUE_AVANT
 
 
 class FichierDemande(unittest.TestCase):
@@ -106,7 +126,7 @@ class ServeurDemander(unittest.TestCase):
         (self.vault / "vault.html").write_text("<html>Bibliothèque fictive</html>", encoding="utf-8")
         (self.vault / "graph.html").write_text("<html>Carte</html>", encoding="utf-8")
         (self.vault / "config.env").write_text("DEEPSEEK_API_KEY=cle-secrete-test\n", encoding="utf-8")
-        env = mock.patch.dict(os.environ, {}, clear=True)
+        env = mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True)
         env.start()
         self.addCleanup(env.stop)
         self.mock = mock.patch.object(page_server, "repondre_borne", return_value={
@@ -475,7 +495,7 @@ class MoteurIsole(unittest.TestCase):
     def test_sous_processus_sans_fournisseur_si_aucune_fiche(self):
         from unittest import mock
         import os
-        with tempfile.TemporaryDirectory() as dossier, mock.patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as dossier, mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True):
             r = page_server.repondre_borne(Path(dossier), "une question absente")
             self.assertEqual(r["sources"], [])
             self.assertEqual(r["reponse"], page_server.demander.SANS_RESULTAT)
@@ -550,7 +570,7 @@ class ServeurProfil(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.vault = Path(self.tmp.name).resolve()
         (self.vault / "vault.html").write_text("<html>page</html>", encoding="utf-8")
-        env = mock.patch.dict(os.environ, {}, clear=True)
+        env = mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True)
         env.start()
         self.addCleanup(env.stop)
         self.regenerer_reel = page_server.regenerer_page
@@ -780,7 +800,7 @@ class ReglageDemander(unittest.TestCase):
         self.vault = Path(self.tmp.name).resolve()
         (self.vault / "vault.html").write_text("<html>page</html>", encoding="utf-8")
         (self.vault / "config.env").write_text("DEEPSEEK_API_KEY=cle-test\n", encoding="utf-8")
-        env = mock.patch.dict(os.environ, {}, clear=True)
+        env = mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True)
         env.start()
         self.addCleanup(env.stop)
         self.moteur = mock.patch.object(page_server, "repondre_borne",
@@ -990,6 +1010,75 @@ class ServeurPush(unittest.TestCase):
         for resultat in (self.push(), self.push(bearer="faux"), self.push("rien"),
                          self.requete("GET", "/health", headers={"Authorization": "Bearer " + self.JETON})):
             self.assertNotIn(self.JETON, resultat[1])
+
+
+class MessagesLangue(unittest.TestCase):
+    """Les textes renvoyés au client suivent LANGUE_INTERFACE ; les codes et statuts ne bougent pas."""
+
+    JETON = ServeurPush.JETON
+    LIEN = ServeurPush.LIEN
+    setUp = ServeurPush.setUp
+    ecrire_config = ServeurPush.ecrire_config
+    requete = ServeurPush.requete
+    push = ServeurPush.push
+
+    def erreur(self, env, config=None, chemin="/api/bobine"):
+        import json
+        if config is not None:
+            self.ecrire_config(self.config_base + config)
+        with mock.patch.dict(os.environ, env, clear=True):
+            statut, corps = self.requete("GET", chemin)
+        donnees = json.loads(corps)
+        return statut, donnees["code"], donnees["erreur"]
+
+    @property
+    def config_base(self):
+        return 'INBOX_TOKEN="%s"\n' % self.JETON
+
+    def test_defaut_anglais_sans_variable_ni_config(self):
+        self.assertEqual(self.erreur({}), (401, "authentification", "Sign in to Bobine again to continue."))
+
+    def test_francais_par_l_environnement(self):
+        self.assertEqual(self.erreur({"LANGUE_INTERFACE": "fr"}),
+                         (401, "authentification", "Reconnecte-toi à Bobine pour continuer."))
+
+    def test_francais_par_config_env_relu_a_chaque_requete(self):
+        self.assertEqual(self.erreur({}, "LANGUE_INTERFACE=fr\n")[2], "Reconnecte-toi à Bobine pour continuer.")
+        self.assertEqual(self.erreur({}, "LANGUE_INTERFACE=en\n")[2], "Sign in to Bobine again to continue.")
+
+    def test_l_environnement_prime_sur_config_env(self):
+        self.assertEqual(self.erreur({"LANGUE_INTERFACE": "en"}, "LANGUE_INTERFACE=fr\n")[2],
+                         "Sign in to Bobine again to continue.")
+
+    def test_push_en_texte_brut(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}, clear=True):
+            self.assertEqual(self.push(bearer="")[1].strip(), "missing or invalid token")
+            self.assertEqual(self.push("rien ici")[1].strip(), "no Instagram/TikTok/YouTube/Facebook link recognised")
+            statut, texte = self.push()
+            self.assertEqual((statut, texte.strip()), (202, "1 link(s) added to the inbox"))
+            self.ecrire_config("")
+            self.assertEqual(self.push()[1].strip(), "INBOX_TOKEN missing from config.env")
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True):
+            self.assertEqual(self.push()[1].strip(), "INBOX_TOKEN absent de config.env")
+
+    def test_aucun_message_du_catalogue_ne_reste_en_francais_en_mode_anglais(self):
+        import generate_page
+        for fr, en in generate_page.TRADUCTIONS_EN.items():
+            self.assertNotEqual(en, "", fr)
+        for message in ("Origine refusée.", "Cette adresse n'est pas autorisée.", "Ouvre Bobine depuis son adresse habituelle.",
+                        page_server.DESACTIVE, "Patiente un instant avant de réessayer.",
+                        "Ton profil est trop long : garde l'essentiel en " + str(page_server.TAILLE_MAX_PROFIL) + " caractères maximum.",
+                        "Le profil n'est pas lisible.", "Cette fiche est introuvable.",
+                        "Une ligne qui commence par # serait ignorée par Bobine. Retire ce # ou place-le plus loin dans la phrase."):
+            self.assertIn(message, generate_page.TRADUCTIONS_EN, message)
+            self.assertNotEqual(generate_page.traduire(message, "en"), message)
+            self.assertEqual(generate_page.traduire(message, "fr"), message)
+
+    def test_entete_du_profil_dans_la_langue(self):
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "en"}, clear=True):
+            self.assertTrue(page_server.entete_profil(self.vault).startswith("# Your Bobine profile (optional)."))
+        with mock.patch.dict(os.environ, {"LANGUE_INTERFACE": "fr"}, clear=True):
+            self.assertEqual(page_server.entete_profil(self.vault), page_server.ENTETE_PROFIL)
 
 
 if __name__ == "__main__":

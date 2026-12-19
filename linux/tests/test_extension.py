@@ -19,6 +19,21 @@ from pathlib import Path
 
 EXTENSION = Path(__file__).resolve().parent.parent / "extension"
 HARNAIS = Path(__file__).resolve().parent / "harnais_extension.js"
+MESSAGES = {langue: json.loads((EXTENSION / "_locales" / langue / "messages.json").read_text(encoding="utf-8"))
+            for langue in ("en", "fr")}
+FRANCAIS = re.compile(r"[àâçéèêëîïôûùüœ]|\b(le|la|les|des|du|une|pas|est|pour|dans|ton|ta|tes|sur|ou|et|colle|clique)\b",
+                      re.IGNORECASE)
+
+
+def cles_utilisees():
+    """Clés de messages appelées par le manifeste, la page d'options et les scripts."""
+    manifeste = (EXTENSION / "manifest.json").read_text(encoding="utf-8")
+    html = (EXTENSION / "options.html").read_text(encoding="utf-8")
+    js = "".join((EXTENSION / nom).read_text(encoding="utf-8") for nom in ("envoi.js", "background.js", "options.js"))
+    cles = set(re.findall(r"__MSG_(\w+)__", manifeste))
+    cles |= set(re.findall(r'data-i18n(?:-placeholder)?="(\w+)"', html))
+    cles |= set(re.findall(r"traduire\('(\w+)'", js))
+    return cles
 
 
 class Manifeste(unittest.TestCase):
@@ -30,9 +45,18 @@ class Manifeste(unittest.TestCase):
 
     def test_manifeste_v3(self):
         self.assertEqual(self.manifeste["manifest_version"], 3)
-        self.assertEqual(self.manifeste["name"], "Envoyer à Bobine")
         self.assertRegex(self.manifeste["version"], r"^\d+\.\d+\.\d+$")
-        self.assertLessEqual(len(self.manifeste["description"]), 132)
+
+    def test_manifeste_localise_anglais_par_defaut(self):
+        self.assertEqual(self.manifeste["default_locale"], "en")
+        self.assertEqual(self.manifeste["name"], "__MSG_nom__")
+        self.assertEqual(self.manifeste["description"], "__MSG_description__")
+        self.assertEqual(self.manifeste["action"]["default_title"], "__MSG_nom__")
+        self.assertEqual(MESSAGES["en"]["nom"]["message"], "Send to Bobine")
+        self.assertEqual(MESSAGES["fr"]["nom"]["message"], "Envoyer à Bobine")
+        for langue in ("en", "fr"):
+            self.assertLessEqual(len(MESSAGES[langue]["nom"]["message"]), 45)
+            self.assertLessEqual(len(MESSAGES[langue]["description"]["message"]), 132)
 
     def test_permissions(self):
         self.assertIn("activeTab", self.manifeste["permissions"])
@@ -77,16 +101,55 @@ class PageOptions(unittest.TestCase):
             self.assertIn('id="%s"' % identifiant, self.html)
 
     def test_ligne_de_couplage_et_connecter_en_premier(self):
-        self.assertIn("Ligne de couplage", self.html)
-        self.assertIn(">Connecter<", self.html)
+        self.assertIn("Pairing line", self.html)
+        self.assertIn(">Connect<", self.html)
         self.assertLess(self.html.index('id="ligne"'), self.html.index('id="reglages"'))
         self.assertLess(self.html.index('id="connecter"'), self.html.index('id="reglages"'))
 
     def test_reglages_manuels_repliables(self):
-        self.assertRegex(self.html, r'<details id="reglages">\s*<summary>Réglages manuels</summary>')
+        self.assertRegex(self.html, r'<details id="reglages">\s*<summary data-i18n="reglages_manuels">Manual settings</summary>')
         details = self.html[self.html.index('<details id="reglages">'):self.html.index("</details>")]
         for identifiant in ("serveur", "jeton", "enregistrer", "tester"):
             self.assertIn('id="%s"' % identifiant, details)
+
+
+    def test_anglais_ecrit_dans_la_page_sert_de_repli(self):
+        """Sans chrome.i18n, la page reste en anglais : le texte en dur égale le message « en »."""
+        for cle, texte in re.findall(r'data-i18n="(\w+)"[^>]*>([^<]*)<', self.html):
+            self.assertEqual(texte, MESSAGES["en"][cle]["message"], cle)
+        for cle, texte in re.findall(r'data-i18n-placeholder="(\w+)" placeholder="([^"]*)"', self.html):
+            self.assertEqual(texte, MESSAGES["en"][cle]["message"], cle)
+        self.assertIn('<html lang="en">', self.html)
+        self.assertNotRegex(self.html, FRANCAIS)
+
+
+class Locales(unittest.TestCase):
+    """_locales/en et _locales/fr : mêmes clés, aucune clé orpheline ou manquante."""
+
+    def test_memes_cles(self):
+        self.assertEqual(set(MESSAGES["en"]), set(MESSAGES["fr"]))
+
+    def test_memes_marqueurs(self):
+        for cle in MESSAGES["en"]:
+            self.assertEqual(MESSAGES["en"][cle].get("placeholders", {}).keys(),
+                             MESSAGES["fr"][cle].get("placeholders", {}).keys(), cle)
+
+    def test_cles_utilisees_definies(self):
+        manquantes = cles_utilisees() - set(MESSAGES["en"])
+        self.assertEqual(manquantes, set())
+
+    def test_aucune_cle_inutilisee(self):
+        self.assertEqual(set(MESSAGES["en"]) - cles_utilisees(), set())
+
+    def test_anglais_sans_francais(self):
+        for cle, entree in MESSAGES["en"].items():
+            self.assertNotRegex(entree["message"], FRANCAIS, cle)
+
+    def test_francais_reste_francais(self):
+        for cle in ("nom", "connecte_a", "jeton_refuse", "serveur_injoignable", "connecter", "reglages_manuels"):
+            self.assertNotEqual(MESSAGES["fr"][cle]["message"], MESSAGES["en"][cle]["message"], cle)
+        self.assertEqual(MESSAGES["fr"]["jeton_refuse"]["message"], "Jeton refusé par le serveur")
+        self.assertEqual(MESSAGES["fr"]["serveur_injoignable"]["message"], "Serveur injoignable")
 
 
 class SyntaxeJavaScript(unittest.TestCase):
@@ -106,12 +169,12 @@ class SyntaxeJavaScript(unittest.TestCase):
 class ServiceWorker(unittest.TestCase):
     """Le harnais Node simule chrome et fetch et exerce background.js."""
 
-    def test_harnais(self):
+    def lancer(self, langue):
         node = shutil.which("node")
         if not node:
             self.skipTest("node absent")
         resultat = subprocess.run(
-            [node, str(HARNAIS)], capture_output=True, text=True, timeout=60)
+            [node, str(HARNAIS), langue], capture_output=True, text=True, timeout=60)
         sortie = resultat.stdout.strip()
         self.assertTrue(sortie, "sortie vide, stderr : %s" % resultat.stderr)
         rapport = json.loads(sortie)
@@ -119,6 +182,15 @@ class ServiceWorker(unittest.TestCase):
         self.assertEqual(rapport["reussis"], rapport["total"])
         self.assertGreaterEqual(rapport["total"], 20)
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
+
+    def test_harnais_navigateur_en_francais(self):
+        self.lancer("fr")
+
+    def test_harnais_navigateur_en_anglais(self):
+        self.lancer("en")
+
+    def test_harnais_langue_inconnue_retombe_sur_l_anglais(self):
+        self.lancer("de")
 
 
 if __name__ == "__main__":

@@ -257,6 +257,36 @@ class InstallationSafety(unittest.TestCase):
         self.assertEqual(snapshot(vault), before)
         self.assertIn("tes fichiers locaux sont conservés", output)
 
+    def test_uninstaller_messages_follow_the_interface_language(self):
+        """Anglais par défaut (clé absente), français avec LANGUE_INTERFACE=fr ; mêmes fichiers touchés."""
+        for name in UNINSTALLERS:
+            vault = self.make_vault(name)
+            script = vault / Path(name).name
+            self.env.pop("LANGUE_INTERFACE", None)
+            output = self.run_bash([script], "n\n")
+            self.assertIn("Your local videos and all your other files stay in place.", output, name)
+            self.assertIn("Done: Bobine is stopped, your local files are kept.", output, name)
+            self.assertIn("This folder:", output, name)
+            self.assertNotRegex(output, "[àâçéèêëîïôûùü]", name)
+            for phrase in ("Tes vidéos", "Ce dossier", "C'est fait", "Rembobinage", "Le réveil"):
+                self.assertNotIn(phrase, output, name)
+            self.env["LANGUE_INTERFACE"] = "fr"
+            output = self.run_bash([script], "n\n")
+            self.assertIn("Tes vidéos locales et tous tes autres fichiers restent en place.", output, name)
+            self.assertIn("C'est fait : Bobine est arrêté, tes fichiers locaux sont conservés.", output, name)
+            self.assertIn("Ce dossier :", output, name)
+            self.assertNotIn("Your local videos", output, name)
+            # La langue peut aussi venir de config.env, comme pour les scripts Demander.
+            self.env.pop("LANGUE_INTERFACE", None)
+            (vault / "page-locale.sh").write_text((ROOT / Path(name).parent / "page-locale.sh").read_text(encoding="utf-8"),
+                                                 encoding="utf-8")
+            (vault / "config.env").write_text("LANGUE_INTERFACE=fr\n", encoding="utf-8")
+            output = self.run_bash([script], "n\n")
+            self.assertIn("Tes vidéos locales et tous tes autres fichiers restent en place.", output, name)
+            (vault / "config.env").write_text("LANGUE_INTERFACE=en\n", encoding="utf-8")
+            output = self.run_bash([script], "n\n")
+            self.assertIn("Your local videos and all your other files stay in place.", output, name)
+
     def installer_harness(self, name, config=False):
         """Execute actual selection/copy and (optionally) config shell sections."""
         text = (ROOT / name).read_text(encoding="utf-8")

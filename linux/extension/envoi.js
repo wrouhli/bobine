@@ -11,6 +11,17 @@
     401: { texte: '!', couleur: '#dc2626' }     // jeton manquant ou refusé
   };
 
+  // Texte dans la langue du navigateur : chrome.i18n lit _locales/<langue>/messages.json
+  // (anglais par défaut, français si le navigateur est en français). Hors navigateur
+  // (tests Node), un chrome.i18n simulé joue le même rôle ; sans lui, la clé est rendue.
+  function traduire(cle, substitution) {
+    const api = racine.chrome && racine.chrome.i18n;
+    const texte = api && api.getMessage
+      ? api.getMessage(cle, substitution == null ? undefined : [String(substitution)])
+      : '';
+    return texte || cle;
+  }
+
   function normaliserServeur(texte) {
     let valeur = String(texte == null ? '' : texte).trim();
     if (!valeur) return '';
@@ -62,10 +73,10 @@
 
   // Résultat du test ramené à une phrase pour la page d'options.
   function messageConnexion(statut, serveur) {
-    if (statut === 200) return { ok: true, texte: 'Connecté à ' + normaliserServeur(serveur) };
-    if (statut === 401) return { ok: false, texte: 'Jeton refusé par le serveur' };
-    if (!statut) return { ok: false, texte: 'Serveur injoignable' };
-    return { ok: false, texte: 'Le serveur répond HTTP ' + statut + '.' };
+    if (statut === 200) return { ok: true, texte: traduire('connecte_a', normaliserServeur(serveur)) };
+    if (statut === 401) return { ok: false, texte: traduire('jeton_refuse') };
+    if (!statut) return { ok: false, texte: traduire('serveur_injoignable') };
+    return { ok: false, texte: traduire('serveur_http', statut) };
   }
 
   // Teste la connexion avec le fetch fourni (celui du navigateur, ou un faux en test).
@@ -87,6 +98,7 @@
   }
 
   const api = {
+    traduire: traduire,
     normaliserServeur: normaliserServeur,
     decouperAdresse: decouperAdresse,
     construireRequete: construireRequete,

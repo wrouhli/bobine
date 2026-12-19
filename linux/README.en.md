@@ -129,14 +129,14 @@ HTTPS domain that serves your page also takes the links.
 2. in Chrome, open `chrome://extensions` (Edge: `edge://extensions`), turn on
    **Developer mode**, **Load unpacked**, then pick the `extension/` folder of
    the repo;
-3. click the **Envoyer à Bobine** icon, paste the pairing line, then click
-   **Connecter**. The extension answers "Connecté à https://your-domain.tld",
-   "Jeton refusé par le serveur" (token refused) or "Serveur injoignable"
-   (server unreachable).
+3. click the **Send to Bobine** icon, paste the pairing line, then click
+   **Connect**. The extension answers "Connected to https://your-domain.tld",
+   "Token refused by the server" or "Server unreachable". It speaks English by
+   default and French when your browser is set to French (`_locales/`).
 
 A bare domain (`your-domain.tld`) is accepted in the field, with the token typed
-under "Réglages manuels" (server address, token, **Enregistrer**, **Tester la
-connexion**). The extension can also point at `inbox_server.py` (same token and
+under "Manual settings" (server address, token, **Save**, **Test the
+connection**). The extension can also point at `inbox_server.py` (same token and
 `/push` route; `/health` also checks the token sent as Bearer).
 
 On a video page, one click on the icon sends the current address to `inbox.txt`:
@@ -185,7 +185,7 @@ Protected by Cloudflare Access (or another gatekeeper upstream)? Start the page 
 
 Demander is opt-in: the last question of `install-linux.sh` offers it, and you can change your mind at any time with `./activer-demander.sh` or `./desactiver-demander.sh` (no reinstall). `./ouvrir-ma-page.sh` starts the page if needed and prints its address. When off, the page stays readable (including through your public address); only chat and profile editing go away. Without a public page, `activer-demander.sh` installs a local, password-protected page, reachable with `ssh -L 8786:127.0.0.1:8786`.
 
-With your existing summary API key, open **Demander** at your usual Bobine address. Answers use excerpts from up to five source cards by default and link back to them. Starting from a card restricts the question to that video. Conversation history lives only in the tab. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
+With your existing summary API key, open **Ask** at your usual Bobine address. Answers use excerpts from up to five source cards by default and link back to them. Starting from a card restricts the question to that video. Conversation history lives only in the tab. Set `DEMANDER_FICHES` in `config.env` to a limit from 5 to 10. Changes apply to the next question.
 
 Existing installations: add `PAGE_ORIGIN=https://your-bobine-host` to `config.env` (exact origin, no path or trailing slash), then restart the page service after updating and regenerating the page. New activations through `activer-page-web.sh` set it automatically. Your tunnel must preserve the public Host header. Keep the password or upstream protection: origin checks are not authentication.
 

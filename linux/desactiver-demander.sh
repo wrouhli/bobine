@@ -13,16 +13,22 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)" || exit 1
 if [ ! -f "$SCRIPT_DIR/page-locale.sh" ]; then
-  printf "  ⚠  Il manque le fichier page-locale.sh dans ce dossier : relance l'installation de Bobine.\n"
+  # Sans page-locale.sh, pas de T : la langue est lue ici (environnement, puis config.env).
+  _l="${LANGUE_INTERFACE:-$(grep -m1 '^LANGUE_INTERFACE=' "$SCRIPT_DIR/config.env" 2>/dev/null | cut -d= -f2- | tr -d '"')}"
+  if [ "$_l" = fr ]; then
+    printf "  ⚠  Il manque le fichier page-locale.sh dans ce dossier : relance l'installation de Bobine.\n"
+  else
+    printf "  ⚠  page-locale.sh is missing from this folder: run the Bobine installer again.\n"
+  fi
   exit 1
 fi
 # shellcheck source=page-locale.sh
 . "$SCRIPT_DIR/page-locale.sh"
 cd "$SCRIPT_DIR" || exit 1
 
-printf '\n  Bobine : désactivation de Demander\n'
+printf '\n  %s\n' "$(T "Bobine : désactivation de Demander" "Bobine: turning off Ask")"
 if ! choisir_python; then
-  avis "Python est introuvable : relance l'installation de Bobine."
+  avis "$(T "Python est introuvable : relance l'installation de Bobine." "Python was not found: run the Bobine installer again.")"
   exit 1
 fi
 desactiver_demander

@@ -3,7 +3,7 @@
 # Astuce : protégée en amont par Cloudflare Access ? Ajoute « --sans-mot-de-passe »
 # à la ligne ExecStart (une seule porte, celle de Cloudflare).
 [Unit]
-Description=Bobine — sert la page (vault.html + graph.html, mot de passe)
+Description=Bobine: serves the page (vault.html + graph.html, password)
 
 [Service]
 Type=simple

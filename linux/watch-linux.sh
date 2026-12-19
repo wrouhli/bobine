@@ -22,6 +22,15 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 VAULT="$SCRIPT_DIR"
+# Langue des messages : T "texte fr" "texte en" (LANGUE_INTERFACE, anglais par défaut).
+if [ -f "$SCRIPT_DIR/page-locale.sh" ]; then
+  # shellcheck source=page-locale.sh
+  . "$SCRIPT_DIR/page-locale.sh"
+else
+  # Sans page-locale.sh : la variable d'environnement seule décide (config.env n'est pas lu).
+  T() { if [ "${LANGUE_INTERFACE:-en}" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+fi
+TIRET="$(T $'\xe2\x80\x94' "-")"   # séparateur des lignes du journal (même octets qu'avant en français)
 INBOX="$SCRIPT_DIR/inbox.txt"
 FFMPEG_DIR=""
 COOKIES=""
@@ -86,7 +95,7 @@ horodate=$(date '+%Y-%m-%d %H:%M:%S')
 # ---------------------------------------------------------------- verrou
 if ! mkdir "$LOCK" 2>/dev/null; then
   if [ -f "$LOCK/pid" ] && kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then
-    echo "---- $horodate — passage déjà en cours (pid $(cat "$LOCK/pid")), celui-ci est ignoré." >> "$LOG"
+    echo "---- $horodate $TIRET $(T "passage déjà en cours (pid $(cat "$LOCK/pid")), celui-ci est ignoré." "run already in progress (pid $(cat "$LOCK/pid")), this one is skipped.")" >> "$LOG"
     exit 0
   fi
   rm -rf "$LOCK"
@@ -97,7 +106,7 @@ trap 'rm -rf "$LOCK"' EXIT
 
 # ------------------------------------------------- installation complète ?
 if [ ! -x "$PYTHON" ]; then
-  echo "---- $horodate — installation incomplète ($PYTHON introuvable). Lance ./install-linux.sh" >> "$LOG"
+  echo "---- $horodate $TIRET $(T "installation incomplète ($PYTHON introuvable). Lance ./install-linux.sh" "incomplete installation ($PYTHON not found). Run ./install-linux.sh")" >> "$LOG"
   exit 0
 fi
 
@@ -108,7 +117,7 @@ fi
 fait_aujourdhui=$("$PYTHON" "$SCRIPT_DIR/ingest.py" --vault "$VAULT" --compter-essais)
 if [ $? -ne 0 ] || ! [[ "$fait_aujourdhui" =~ ^[0-9]+$ ]]; then
   fait_aujourdhui=$MAX_PAR_JOUR
-  echo "Compteur du jour indisponible : relève en pause, vidéos conservées." >> "$LOG"
+  echo "$(T "Compteur du jour indisponible : relève en pause, vidéos conservées." "Daily counter unavailable: collection paused, videos kept.")" >> "$LOG"
 fi
 reste=$((MAX_PAR_JOUR - fait_aujourdhui))
 [ "$reste" -lt 0 ] && reste=0
@@ -126,11 +135,11 @@ ok_before=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
 [ -z "$ok_before" ] && ok_before=0
 
 {
-  echo "---- $horodate — réveil (essais aujourd'hui : $fait_aujourdhui/$MAX_PAR_JOUR, limite du passage : $limite)"
+  echo "---- $horodate $TIRET $(T "réveil (essais aujourd'hui : $fait_aujourdhui/$MAX_PAR_JOUR, limite du passage : $limite)" "wake-up (attempts today: $fait_aujourdhui/$MAX_PAR_JOUR, limit for this run: $limite)")"
 
   if [ "$limite" -gt 0 ]; then
   if [ ! -f "$INBOX" ]; then
-    echo "Aucun nouveau lien reçu. Les vidéos enregistrées restent disponibles."
+    echo "$(T "Aucun nouveau lien reçu. Les vidéos enregistrées restent disponibles." "No new link received. Saved videos stay available.")"
   else
 
   cd "$VAULT" || exit 1
@@ -139,7 +148,7 @@ ok_before=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
   # pris au suivant — la boîte source n'est jamais modifiée ici.
   copie="$VAULT/.inbox-local.txt"
   if ! cp "$INBOX" "$copie"; then
-    echo "boîte illisible — nouvel essai au prochain passage."
+    echo "$(T "boîte illisible $TIRET nouvel essai au prochain passage." "inbox unreadable $TIRET trying again on the next run.")"
   else
 
   if [ -n "$COOKIES" ]; then
@@ -151,7 +160,7 @@ ok_before=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
   fi   # copie lisible
   fi   # boîte présente
   else
-    echo "La relève reprendra demain. Les résumés en attente continuent."
+    echo "$(T "La relève reprendra demain. Les résumés en attente continuent." "Collection will resume tomorrow. Pending summaries keep going.")"
   fi
 
   ok_after=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
@@ -160,11 +169,11 @@ ok_before=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
 
   if [ "$nouvelles" -gt 0 ]; then
     if [ "$nouvelles" -gt 1 ]; then
-      fiches="$nouvelles nouvelles fiches"
-      accord=" traitées"
+      fiches="$nouvelles $(T "nouvelles fiches" "new notes")"
+      accord="$(T " traitées" " processed")"
     else
-      fiches="$nouvelles nouvelle fiche"
-      accord=" traitée"
+      fiches="$nouvelles $(T "nouvelle fiche" "new note")"
+      accord="$(T " traitée" " processed")"
     fi
     echo "$fiches$accord."
   fi
@@ -180,13 +189,13 @@ ok_before=$(grep -c '"statut": "ok"' "$VAULT/journal.json" 2>/dev/null || true)
     echecs_ia=$(( $(cat "$COMPTEUR_IA" 2>/dev/null || echo 0) + 1 ))
     echo "$echecs_ia" > "$COMPTEUR_IA"
     if [ "$echecs_ia" -ge 4 ] && [ $(( (echecs_ia - 4) % 24 )) -eq 0 ]; then
-      notifier "$NOM : tes vidéos sont enregistrées. Les résumés prennent plus de temps que prévu. Bobine réessaie automatiquement."
+      notifier "$NOM : $(T "tes vidéos sont enregistrées. Les résumés prennent plus de temps que prévu. Bobine réessaie automatiquement." "your videos are saved. Summaries are taking longer than expected. Bobine retries automatically.")"
     fi
   elif [ "$code_resume" -eq 0 ]; then
     rm -f "$COMPTEUR_IA"
   fi
 
   if [ "$nouvelles" -gt 0 ]; then
-    notifier "$fiches dans $NOM"
+    notifier "$fiches $(T "dans" "in") $NOM"
   fi
 } >> "$LOG" 2>&1

@@ -4,7 +4,7 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now bobine-inbox.service
 # (le jeton se met dans config.env : INBOX_TOKEN=…)
 [Unit]
-Description=Bobine — serveur de liens (POST /push)
+Description=Bobine: link server (POST /push)
 After=network.target
 
 [Service]
