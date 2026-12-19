@@ -172,6 +172,17 @@ class ServeurDemander(unittest.TestCase):
         self.assertEqual(self.post()[0], 200)
         self.mock.assert_called_once_with(self.vault, "organisation", historique=[], fiche=None)
 
+    def test_erreur_interne_journalisee_sans_contenu_prive(self):
+        self.mock.side_effect = RuntimeError("cle-secrete-test question privée")
+        statut, _, rep = self.post(question="question tres privee")
+        self.assertEqual((statut, rep["code"]), (503, "indisponible"))
+        journal = self.vault / page_server.demander.JOURNAL_ERREURS
+        contenu = journal.read_text(encoding="utf-8")
+        self.assertRegex(contenu.strip(), r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z code=indisponible classe=RuntimeError$")
+        self.assertNotIn("cle-secrete-test", contenu)
+        self.assertNotIn("question tres privee", contenu)
+        self.assertNotIn(str(self.vault), contenu)
+
     def test_politique_referent_compatible_safari(self):
         # WebKit envoie Origin: null quand la politique vaut no-referrer : le
         # contrôle d'origine refuserait alors toute question depuis Safari.

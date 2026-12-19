@@ -1010,7 +1010,7 @@ __PROFIL__
       403: "Bobine n’autorise plus cette connexion. Reconnecte Bobine avant d’envoyer.",
       409: "Bobine répond déjà à une question. Attends un instant avant de réessayer.",
       429: "Bobine a reçu trop de demandes. Attends un instant avant de réessayer.",
-      502: "Le service d’IA n’a pas pu répondre. Tu peux réessayer dans un instant.",
+      502: "Bobine n’a pas pu traiter ta demande. Tu peux réessayer dans un instant.",
       503: "Bobine est indisponible. Réessaie la connexion dans un instant.",
       504: "La réponse prend trop de temps. Attends un instant avant de réessayer."
     };
@@ -1023,6 +1023,8 @@ __PROFIL__
       fiche_invalide: "Choisis une fiche depuis la bibliothèque avant de réessayer.",
       question_invalide: "Écris une question de 1 à 2 000 caractères.",
       question_trop_longue: "Cette question est trop longue. Raccourcis-la avant de réessayer.",
+      demande_impossible: "Bobine n’a pas pu traiter ta question. Réessaie dans un instant.",
+      demande_invalide: "La demande n’a pas pu être lue. Recharge la page puis réessaie.",
       demande_trop_longue: "Cette demande est trop longue. Raccourcis ta question avant de réessayer.",
       historique_invalide: "La conversation ne peut pas être utilisée. Commence une nouvelle conversation.",
       bibliotheque_indisponible: "La bibliothèque n’est pas lisible pour le moment. Fais vérifier les fiches avant de réessayer.",

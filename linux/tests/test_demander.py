@@ -700,12 +700,43 @@ class Demander(unittest.TestCase):
         def echec(*args):
             print("cle-test-secrete")
             print("cle-test-secrete", file=sys.stderr)
-            raise RuntimeError("cle-test-secrete")
+            raise RuntimeError("cle-test-secrete question secrète")
         with mock.patch.object(demander, "repondre", side_effect=echec):
             statut, resultat, _ = self._cli(self._charge_cli())
         self.assertEqual(statut, 1)
         self.assertEqual(resultat["code"], "demande_impossible")
         self.ouvrir.assert_not_called()
+        journal = self.vault / demander.JOURNAL_ERREURS
+        lignes = journal.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lignes), 1)
+        self.assertRegex(lignes[0], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z code=demande_impossible classe=RuntimeError$")
+        self.assertNotIn("cle-test-secrete", lignes[0])
+        self.assertNotIn("question", lignes[0])
+        self.assertNotIn(str(self.vault), lignes[0])
+        self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
+
+    def test_journal_erreurs_borne_et_sans_contenu_prive(self):
+        journal = self.vault / demander.JOURNAL_ERREURS
+        journal.write_text("x" * (demander.MAX_OCTETS_JOURNAL_ERREURS + 10), encoding="utf-8")
+        demander._journaliser_erreur(str(self.vault), "demande_impossible", ValueError("secret"))
+        contenu = journal.read_text(encoding="utf-8")
+        self.assertRegex(contenu, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z code=demande_impossible classe=ValueError\n$")
+        self.assertLessEqual(journal.stat().st_size, demander.MAX_OCTETS_JOURNAL_ERREURS)
+        # Une erreur métier déjà expliquée au client n'écrit rien.
+        journal.unlink()
+        statut, resultat, _ = self._cli(self._charge_cli(question=""))
+        self.assertEqual((statut, resultat["code"]), (1, "question_invalide"))
+        self.assertFalse(journal.exists())
+        # Un lien symbolique n'est jamais suivi.
+        ailleurs = self.vault / "ailleurs.txt"
+        ailleurs.write_text("intact", encoding="utf-8")
+        journal.symlink_to(ailleurs)
+        demander._journaliser_erreur(str(self.vault), "demande_impossible", RuntimeError("x"))
+        self.assertEqual(ailleurs.read_text(encoding="utf-8"), "intact")
+        # Un coffre invalide ou absent ne lève rien.
+        demander._journaliser_erreur(None, "code", RuntimeError("x"))
+        demander._journaliser_erreur(1, "code", RuntimeError("x"))
+        demander._journaliser_erreur(str(self.vault / "absent"), "code", RuntimeError("x"))
 
     def test_cli_arguments_et_json_invalides_sans_repondre(self):
         with mock.patch.object(demander, "repondre") as moteur:

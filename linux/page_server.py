@@ -835,7 +835,8 @@ class PageHandler(BaseHTTPRequestHandler):
                           else 504 if erreur.code == "delai_depasse" else 502)
                 self._erreur(statut, erreur.message, erreur.code)
                 return
-            except Exception:
+            except Exception as erreur:
+                demander._journaliser_erreur(self.server.vault, "indisponible", erreur)
                 self._erreur(503, "Bobine n'a pas pu répondre. Réessaie dans un instant.", "indisponible")
                 return
             self._json(200, reponse)
