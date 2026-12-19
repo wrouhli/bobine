@@ -42,6 +42,8 @@ MAX_TOKENS_REPONSE = 1200
 # (DNS, statut et en-têtes inclus). Le serveur borne le sous-processus à 60 s.
 DELAI_FOURNISSEUR = 45
 MAX_OCTETS_ENTREE_INTERNE = 40000
+JOURNAL_ERREURS = ".bobine-erreurs.log"
+MAX_OCTETS_JOURNAL_ERREURS = 16 * 1024
 MAX_OCTETS_FICHIER = 4 * 1024 * 1024
 MAX_OCTETS_INDEX = 8 * 1024 * 1024
 MAX_ENTREES_INDEX = 10000
@@ -726,11 +728,49 @@ def repondre(vault, question, historique=None, fiche=None):
     return {"reponse": reponse, "sources": sources}
 
 
+def _journaliser_erreur(vault, code, erreur):
+    """Trace bornée d'une erreur interne : code et classe d'exception seulement.
+
+    Jamais le message de l'exception, la question, la réponse, une clé ni un
+    chemin. Le fichier reste dans le vault, en 600, jamais suivi s'il est un
+    lien, et repart à vide au-delà de MAX_OCTETS_JOURNAL_ERREURS.
+    """
+    if not isinstance(vault, (str, os.PathLike)) or not str(vault).strip():
+        return
+    code = re.sub(r"[^a-z0-9_]", "", str(code or "").lower())[:40] or "inconnu"
+    classe = re.sub(r"[^A-Za-z0-9_.]", "", type(erreur).__name__)[:80] or "Exception"
+    ligne = "%s code=%s classe=%s\n" % (
+        time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), code, classe)
+    try:
+        chemin = Path(vault) / JOURNAL_ERREURS
+        descripteur = os.open(
+            chemin,
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+            0o600)
+    except (OSError, TypeError, ValueError):
+        return
+    try:
+        infos = os.fstat(descripteur)
+        if not stat.S_ISREG(infos.st_mode) or infos.st_nlink != 1:
+            return
+        if infos.st_mode & 0o077:
+            os.fchmod(descripteur, 0o600)
+        if infos.st_size + len(ligne.encode("utf-8")) > MAX_OCTETS_JOURNAL_ERREURS:
+            os.ftruncate(descripteur, 0)
+        os.write(descripteur, ligne.encode("utf-8"))
+    except OSError:
+        pass
+    finally:
+        os.close(descripteur)
+
+
 def _interne():
-    """Protocole privé du serveur : une entrée bornée, une sortie JSON, aucun log.
+    """Protocole privé du serveur : une entrée bornée, une sortie JSON.
 
     La configuration et sa clé sont lues uniquement dans l'enfant par repondre.
     Le serveur doit fermer stdin et imposer communicate(timeout=60), puis kill.
+    Seule une erreur interne inattendue laisse une ligne bornée dans le vault
+    (code et classe d'exception), jamais le contenu de la demande.
     """
     def interrompre(signum, frame):
         raise ErreurDemande("Le service met trop de temps à répondre. Réessaie plus tard.", "delai_depasse")
@@ -739,6 +779,7 @@ def _interne():
     signal.signal(signal.SIGALRM, interrompre)
     signal.alarm(60)
     statut = 1
+    vault = None
     try:
         if sys.argv[1:] != ["--interne"]:
             raise ErreurDemande("Ce programme accepte uniquement le mode interne de Bobine.",
@@ -758,6 +799,7 @@ def _interne():
         except (ValueError, RecursionError):
             raise ErreurDemande("La demande interne n'est pas lisible ou est trop volumineuse.",
                                 "demande_invalide") from None
+        vault = demande["vault"]
         # Un diagnostic accidentel d'une dépendance ne doit jamais contaminer
         # stdout (protocole JSON), ni exposer une clé ou une trace dans stderr.
         with open(os.devnull, "w") as silence, contextlib.redirect_stdout(silence), \
@@ -767,7 +809,8 @@ def _interne():
         statut = 0
     except ErreurDemande as erreur:
         resultat = {"erreur": erreur.message, "code": erreur.code}
-    except (Exception, KeyboardInterrupt):
+    except (Exception, KeyboardInterrupt) as erreur:
+        _journaliser_erreur(vault, "demande_impossible", erreur)
         resultat = {"erreur": "La demande n'a pas pu aboutir. Réessaie plus tard.",
                     "code": "demande_impossible"}
     signal.alarm(0)

@@ -2,6 +2,7 @@
 
 ## Non publié
 
+- **Demander** : les codes d'erreur internes `demande_impossible` et `demande_invalide` ont désormais un message lisible dans la page, et un code inconnu ne renvoie plus « Le service d’IA n’a pas pu répondre ». Chaque erreur interne inattendue laisse une ligne bornée (code et classe d'exception, sans question, réponse, clé ni chemin) dans `.bobine-erreurs.log` du vault.
 - **Bibliothèque** : sur mobile, la frise réapparaît en bande horizontale collée sous l'en-tête, au-dessus de la liste : un bloc par jour (« Aujourd'hui », « Hier », date), une pastille cliquable par vidéo avec son heure. La frise verticale de droite reste sur grand écran, les filtres et la recherche masquent toujours les repères correspondants.
 - **Carte des thèmes** : `generate_page.py` n'échoue plus quand `numpy` manque (python système) : `vault.html` est écrit, `graph.html` reste tel quel avec un message, au lieu d'une erreur qui faisait croire que la page n'avait pas été actualisée.
 - **Fiches** : sur la page servie, « Supprimer la fiche » retire une fiche de la bibliothèque et conserve ses fichiers dans la corbeille.
